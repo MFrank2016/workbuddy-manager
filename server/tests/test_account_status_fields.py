@@ -267,8 +267,12 @@ class RateLimitedModelsTest(unittest.TestCase):
         已经恢复的模型一直标成「受限」（与 isDegraded 同一口径的坑）。
         """
         body = self._helper_body()
-        self.assertIn('Date.parse', body, '没用时间解析 —— 过期的条目也会被算成受限')
+        self.assertIn('modelLimitEnd', body, '没有取统一的恢复时刻')
         self.assertIn('> now', body, '没有「截止在未来」的比较')
+        # 时间解析在 modelLimitEnd 里（issue #409：until 与 reset_at 取较晚者）。
+        module = self._src()
+        self.assertIn('Date.parse', module, '没用时间解析 —— 过期的条目也会被算成受限')
+        self.assertIn('reset_at', module, '没有认上游真实 reset_at')
 
     def test_keeps_rows_whose_either_instant_is_future(self) -> None:
         """until 或 reset_at 任一在未来 → 算作受限（reset_at-only 行必须保留）。
@@ -280,12 +284,21 @@ class RateLimitedModelsTest(unittest.TestCase):
         body = self._helper_body()
         self.assertIn('m.reset_at', body,
                       '没有读 reset_at —— 只看 until 会漏掉仅带 reset_at 的行')
-        self.assertIn('Math.max', body,
+        module = self._src()
+        self.assertIn('Math.max', module,
                       '没有取两个时刻的较晚者 —— until 过期但 reset_at 未到时会被误删')
+        self.assertIn('parse(m.until), parse(m.reset_at)', module,
+                      '没有同时比较 until 与 reset_at')
         self.assertIn('> now', body, '没有「最晚时刻仍在未来」的比较')
         self.assertNotIn('return false', body,
                          '仍有提前 return false 的短路 —— 会把 reset_at-only 的行判掉')
         self.assertIn('reset_at: m.reset_at', body, '没有把 reset_at 透传出去')
+
+    def test_requires_parseable_time(self) -> None:
+        """缺时间 / 非字符串 / 解析不出来 → 不算（宁可不报，也别报个说不清时间的）。"""
+        module = self._src()
+        self.assertIn("typeof v !== 'string'", module)
+        self.assertIn('return at === -Infinity ? null : at', module)
 
     def test_reads_upstream_ledger_not_account_cooling(self) -> None:
         """读的是上游那本台账字段（rate_limited_models），不是账号级 cooling。

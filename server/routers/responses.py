@@ -46,6 +46,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .. import config, db, keysvc, toolrepair, upstreamsvc
+from ..services import tap as tap_svc
 from . import gateway
 
 logger = logging.getLogger('workbuddy.responses')
@@ -1925,6 +1926,10 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
     if not isinstance(model, str) or not model.strip():
         return _failed('model 必须是字符串', 400, 'invalid_request_error', 'invalid_model')
 
+    # 客户端原样的 Responses 请求体（快照要在 clamp_max_tokens 之前 —— 那一步
+    # 会就地改 `max_output_tokens`，之后就看不出客户端原本要了多少）。
+    client_body = tap_svc.snapshot(body)
+
     # 鉴权：与 gateway._authorize 同一套检查、同一顺序（含版本隔离与配额）
     # **先鉴权后映射**（契约 §2）：路由按密钥绑定的分组做租户隔离，`_authorize`
     # 解析出密钥后一并返回映射后的名字（版本归属也判它，issue #47）。
@@ -1974,6 +1979,14 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                         account_expected=False)
         return _failed(str(exc), 503, 'api_error', 'upstream_unavailable')
     url = f'{upstream["base_url"]}/v1/chat/completions'
+    # 转发头只构造一次：既给 httpx，也给抓包（双视角的一半）
+    up_headers = gateway._upstream_headers(upstream, key)
+    # 关联键：让上游的出站转储能精确对回这一轮（见 gateway 同名注释）
+    # 关联键只服务抓包：关闭时不发这个头，交给上游自己按会话生成 32 位 ID。
+    # 开着时也用 32 位 hex（与上游/官方客户端同形），16 位会改变出站头的形状。
+    trace_id = uuid.uuid4().hex if tap_svc.enabled() else None
+    if trace_id:
+        up_headers['X-Trace-ID'] = trace_id
     started = time.time()
 
     if not stream:
@@ -1981,9 +1994,7 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
         # 才知道该记什么状态，所以两行日志都在拿到结果后由调用方写。
         async def fetch(req_payload: dict) -> tuple[object, object, dict, int]:
             async with config.http_client(config.UPSTREAM_TIMEOUT, connect=5) as client:
-                got_resp = await client.post(
-                    url, json=req_payload,
-                    headers=gateway._upstream_headers(upstream, key))
+                got_resp = await client.post(url, json=req_payload, headers=up_headers)
             used = int((time.time() - started) * 1000)
             got_usage: dict = {}
             try:
@@ -2002,7 +2013,6 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                 used, ua, error, False,
                 usage=usage_obj, tool_repair=repair, effort=effort,
             )
-
         try:
             resp, data, usage, used = await fetch(payload)
             # 原请求的错误文本要在 recall 之前固定：recall 成功后 `data` 已经
@@ -2031,6 +2041,23 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                        repair,
                        None if recall_observed[0].status_code < 400
                        else str(recall_observed[1])[:500])
+            # 客户端视角：Responses 客户端实际收到的报文（翻译后的形态）。
+            client_doc = None
+            if resp.status_code < 400 and isinstance(data, dict):
+                try:
+                    client_doc = to_responses_object(
+                        data, model, resp_id, custom_tool_names, bridge)
+                except Exception:  # noqa: BLE001 - 翻译失败不该影响抓包
+                    client_doc = None
+            tap_svc.capture(
+                body=client_body, headers=request.headers.items(), key=key, ua=ua,
+                path='/v1/responses', protocol='responses',
+                status=resp.status_code, latency_ms=used, stream=False,
+                payload=data, usage=usage,
+                error=upstream_error,
+                upstream_body=payload, upstream_headers=up_headers,
+                trace_id=trace_id, client_response=client_doc,
+            )
             if resp.status_code >= 400:
                 return _failed(_upstream_error_text(data, resp), resp.status_code,
                                hint=gateway._error_hint(data))
@@ -2040,12 +2067,16 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                 # 内容作为错误暴露出来，让问题可见。
                 return _failed('上游返回了无法解析的响应：' + resp.text[:300],
                                502, 'api_error', 'upstream_invalid_body')
+            # bridge 必须一起传：它负责把展开后的 Chat 名还原成客户端原名
+            # （命名空间子工具 / 重名改名）。漏传时非流式路径会把 `read_file_2`
+            # 这类内部名原样发给客户端，而**同一个请求只要带上 stream 就会还原**
+            # ——同一个请求换个标志就得到两套工具名，客户端按名字回传下一轮时
+            # 会匹配不上。
+            #
+            # 复用上面为抓包算好的那份：翻译一次就够（同一份数据翻译两次，除了
+            # 多花时间，还可能因两次取值不同而让界面与实际响应对不上）。
             return JSONResponse(
-                # bridge 必须一起传：它负责把展开后的 Chat 名还原成客户端原名
-                # （命名空间子工具 / 重名改名）。漏传时非流式路径会把
-                # `read_file_2` 这类内部名原样发给客户端，而**同一个请求只要带上
-                # stream 就会还原**——同一个请求换个标志就得到两套工具名，
-                # 客户端按名字回传下一轮时会匹配不上。
+                client_doc if client_doc is not None else
                 to_responses_object(data, model, resp_id, custom_tool_names, bridge)
             )
         except (CustomToolArgumentsError, ToolSearchArgumentsError) as exc:
@@ -2057,13 +2088,19 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
             latency = int((time.time() - started) * 1000)
             gateway._record(key, ip, model, mapped or '', 502, 0, 0, latency, ua, str(exc), False,
                             account_expected=gateway._account_expected_after_error(exc))
+            tap_svc.capture(
+                body=client_body, headers=request.headers.items(), key=key, ua=ua,
+                path='/v1/responses', protocol='responses', status=502,
+                latency_ms=latency, stream=False, error=str(exc),
+                upstream_body=payload, upstream_headers=up_headers, trace_id=trace_id,
+            )
             return _failed(f'上游不可用：{exc}', 502)
 
     # ── 流式 ──
     client = config.http_client(config.UPSTREAM_TIMEOUT, connect=5)
     try:
         req = client.build_request('POST', url, json=payload,
-                                   headers=gateway._upstream_headers(upstream, key))
+                                   headers=up_headers)
         resp = await client.send(req, stream=True)
     except Exception as exc:  # noqa: BLE001
         await client.aclose()
@@ -2098,6 +2135,12 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
         return _failed(_upstream_error_text(parsed, None, fallback=text),
                        resp.status_code, hint=gateway._error_hint(parsed))
 
+    # 抓包用的原始流缓冲（`pending` 会被逐行消费，拼不出完整响应，同 gateway）
+    raw_stream = tap_svc.RawStream()
+    # 回给客户端的那条流（Responses 事件）。`raw_stream` 是上游 OpenAI 形态，
+    # 这一份才是客户端手里的报文。
+    client_stream = tap_svc.RawStream()
+
     async def gen():
         pending = ''
         translator = _StreamTranslator(
@@ -2108,7 +2151,9 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
 
         try:
             async for chunk in resp.aiter_bytes():
-                pending += chunk.decode('utf-8', errors='ignore')
+                piece = chunk.decode('utf-8', errors='ignore')
+                raw_stream.feed(piece)
+                pending += piece
 
                 if len(pending) > MAX_SSE_BUFFER:
                     logger.warning('SSE 缓冲超过 %d 字节仍未见换行，中止转发', MAX_SSE_BUFFER)
@@ -2144,6 +2189,7 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                         break
 
                     for event in translator.feed(obj):
+                        client_stream.feed(event.decode('utf-8', 'ignore'))
                         yield event
 
                     if translator.saw_content and first_token_ms is None:
@@ -2155,7 +2201,7 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
             if error_text:
                 # 收尾事件已发出就不能再报错了（客户端已按成功处理），所以
                 # 先发终止事件之外的失败事件、**不**走 finish()
-                yield _event('response.failed', {
+                failed_event = _event('response.failed', {
                     'type': 'response.failed',
                     'response': {
                         'id': resp_id,
@@ -2167,8 +2213,11 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                         'error': {'code': 'upstream_error', 'message': error_text},
                     },
                 })
+                client_stream.feed(failed_event.decode('utf-8', 'ignore'))
+                yield failed_event
             else:
                 for event in translator.finish(None, force=True):
+                    client_stream.feed(event.decode('utf-8', 'ignore'))
                     yield event
         finally:
             await resp.aclose()
@@ -2187,6 +2236,14 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
                 _as_int(usage.get('completion_tokens')),
                 latency, ua, error_text, True,
                 usage=usage, first_token=first_token_ms, effort=effort,
+            )
+            tap_svc.capture(
+                body=client_body, headers=request.headers.items(), key=key, ua=ua,
+                path='/v1/responses', protocol='responses', status=200,
+                latency_ms=latency, first_token_ms=first_token_ms, stream=True,
+                text=raw_stream.text(), usage=usage, error=error_text,
+                upstream_body=payload, upstream_headers=up_headers,
+                trace_id=trace_id, client_response=client_stream.text() or None,
             )
 
     return StreamingResponse(gen(), status_code=200, media_type='text/event-stream')

@@ -7,8 +7,12 @@ import type {
   AccountsResponse,
   RefreshPlan,
   DailyPlan,
+  TaskSchedulerStatus,
+  TaskSchedulerApply,
   DailyTask,
   CreditsFlow,
+  AccountUsageResponse,
+  AccountModelUsageResponse,
   ApiKey,
   ApiToken,
   AuditLogPage,
@@ -75,6 +79,11 @@ import type {
   RetentionKey,
   SecurityConfig,
   StatsSummary,
+  TapConfigResponse,
+  TapDiff,
+  TapSession,
+  TapSessionDetail,
+  TapTurn,
   TaskLogResponse,
   TaskRunStatus,
   TokenImportResponse,
@@ -216,6 +225,26 @@ export const accountRiskApi = {
   acknowledge: (id: string) => post<{ok: boolean}>(`/api/account-risk/${encodeURIComponent(id)}/acknowledge`),
 };
 
+/**
+ * `POST /api/auth/start` 的响应。
+ *
+ * `target` 只有**重登**（请求里带了 `uid`）时才有：后端据此回显「这次到底在给
+ * 哪个账号换凭证」，界面拿它显示标题与版本，并在扫错号时继续显示目标是谁。
+ */
+export interface AuthStartResult {
+  state: string;
+  authUrl: string;
+  realm: Realm;
+  target?: {
+    uid: string;
+    nickname: string;
+    realm: Realm;
+    file: string;
+    /** 面板里被「临时停用」：重登只刷凭证，不会自动启用它 */
+    panel_disabled: boolean;
+  };
+}
+
 export const accountApi = {
   proxies: () => get<{routes: string[]; default: string}>('/api/proxies'),
   /** 上游「账号管理接口」（admin.enabled）开关状态；供解禁队列判断能否真的解封。
@@ -281,23 +310,28 @@ export const accountApi = {
   importTokens: (body: ImportTokensRequest) =>
     post<TokenImportResponse>('/api/accounts/import-tokens', body),
   /**
-   * 发起扫码登录；realm 决定国内版 / 国际版端点。
+   * 发起扫码登录。
    *
    * region 也一并带上：服务端会替我们盯着这张码（前端被节流也不影响），
    * 而地区登记必须在落盘**前**完成 —— 后台那条路径拿不到 region 就会漏掉它
    * （国际版新号聊天报 14017）。用户在弹窗里改地区会重新发码，所以这里带的
    * 总是当前这张码对应的地区。
+   *
+   * `uid` 非空 = **重登这个账号**（见后端 `auth_start` 的说明）：版本会跟随该
+   * 账号、扫到的账号必须就是它、落盘就地写它已有的那份文件。不传 = 添加新账号。
    */
-  start: (realm: Realm = 'cn', upstreamId?: number | null, region?: string, proxy?: string) =>
-    post<{state: string; authUrl: string; realm: Realm}>(
-      '/api/auth/start' + groupQs(upstreamId), {realm, region, proxy}),
+  start: (realm: Realm = 'cn', upstreamId?: number | null, region?: string,
+          proxy?: string, uid?: string) =>
+    post<AuthStartResult>(
+      '/api/auth/start' + groupQs(upstreamId), {realm, region, proxy, uid}),
   /** 轮询扫码结果。region 仅国际版需要（新号必须先做地区注册）；
    *  client 是浏览器实例 id：服务端据此把「同一窗口的重复轮询」降级为
    *  already_handled（不重复弹「授权成功」），又不影响别的窗口正常收尾。 */
   poll: (state: string, realm?: Realm, region?: string, upstreamId?: number | null,
          client?: string) =>
     get<{
-      status: 'waiting' | 'success' | 'already_handled' | 'expired' | 'invalid' | 'realm_mismatch';
+      status: 'waiting' | 'success' | 'already_handled' | 'expired' | 'invalid' | 'realm_mismatch'
+        | 'account_mismatch';
       uid?: string;
       nickname?: string;
       updated?: boolean;
@@ -305,6 +339,21 @@ export const accountApi = {
       region_note?: string;
       expected?: Realm;
       got?: Realm;
+      /** account_mismatch：要重登的是谁、扫到的又是谁 */
+      expected_uid?: string;
+      expected_name?: string;
+      /**
+       * 重登成功后**当场**解除上游系统禁用的结果。没有这个字段 = 不是重登。
+       * `ok=false` 时 `message` 就是要给用户看的原因（管理接口没开 / api_key
+       * 不对 / 账号被封禁）；`pending=true` = 还在后台尝试。
+       */
+      revive?: {
+        attempted: boolean;
+        ok: boolean;
+        still_disabled?: boolean | null;
+        pending?: boolean;
+        message?: string;
+      };
     }>('/api/auth/poll', {state, realm, region, upstream_id: upstreamId ?? undefined,
                           client: client ?? undefined}),
   remove: (file: string, upstreamId?: number | null) =>
@@ -418,6 +467,11 @@ export const accountApi = {
   dailyPlan: () => get<DailyPlan>('/api/accounts/daily-plan'),
   saveDailyPlan: (plan: DailyPlan) =>
     put<DailyPlan>('/api/accounts/daily-plan', plan),
+  /** 上游与面板两套调度的重叠状态（issue #375） */
+  taskScheduler: () => get<TaskSchedulerStatus>('/api/accounts/task-scheduler'),
+  /** 只保留一套调度；panel 会写上游 config 并触发重载 */
+  keepTaskScheduler: (keep: 'upstream' | 'panel') =>
+    put<TaskSchedulerApply>('/api/accounts/task-scheduler', {keep}),
   /** 立即执行一次某个每日任务（不等定时） */
   runDailyTask: (task: DailyTask) =>
     post<{ok: boolean; message: string; task: string; plan: DailyPlan}>(
@@ -482,7 +536,7 @@ export const accountApi = {
 export const upstreamApi = {
   /** 上游运行状态。upstreamId 非空时查**该分组**的实例（多账号池）。 */
   status: (upstreamId?: number | null) =>
-    get<UpstreamStatus>('/api/status',
+    get<UpstreamStatus>('/api/upstream/status',
                         upstreamId == null ? undefined : {upstream_id: upstreamId}),
   /** 上游模型简表；realm 非空时只返回该版本的条目 */
   models: (realm?: Realm) => get<ModelListResponse>('/api/models', {realm}),
@@ -682,11 +736,45 @@ export const logApi = {
   accountBackfill: () => get<AccountBackfillInfo>('/api/logs/account-backfill'),
 };
 
+/* ── 调用抓包（Trace Tap）───────────────────────────── */
+export const tapApi = {
+  config: () => get<TapConfigResponse>('/api/tap/config'),
+  saveConfig: (
+    body: Partial<{enabled: boolean; max_body: number; retention_days: number; max_sessions: number}>,
+  ) => put<TapConfigResponse>('/api/tap/config', body),
+  prune: () => post<{turns: number; stats: TapConfigResponse['stats']}>('/api/tap/prune'),
+  sessions: (params: Record<string, unknown>) =>
+    get<{total: number; items: TapSession[]}>('/api/tap/sessions', params),
+  /** 触发一次历史重算：按库里已有的 UA 重新归类、并把辅助调用挂回主会话。 */
+  backfill: () => post<{changed: number; aux: number}>('/api/tap/backfill'),
+  session: (id: number) => get<TapSessionDetail>(`/api/tap/sessions/${id}`),
+  remove: (id: number) => del<{ok: boolean}>(`/api/tap/sessions/${id}`),
+  turn: (id: number) => get<TapTurn>(`/api/tap/turns/${id}`),
+  diff: (before: number, after: number) =>
+    get<TapDiff>('/api/tap/diff', {before, after}),
+  clear: () => post<{ok: boolean; turns: number}>('/api/tap/clear'),
+  /**
+   * 导出自包含 HTML 的地址。
+   *
+   * 走浏览器原生下载（而不是 axios 取文本再拼 Blob）：附件带
+   * `Content-Disposition`，由浏览器决定落在哪里，也不会把几十 KB 的 HTML
+   * 塞进前端内存再拼一遍。带 BASE_PATH —— 子路径部署时裸路径会 404。
+   */
+  exportUrl: (id: number) => `${BASE_PATH}/api/tap/sessions/${id}/export`,
+};
+
 /* ── 用量统计 ───────────────────────────────────────── */
+/** 自定义日期范围（issue #257）：两端都含；与 days 同时传时后端优先用日期。 */
+export interface StatsRange {
+  start?: string;
+  end?: string;
+}
+
 export const statsApi = {
   /** realm 非空时只统计该版本（界面按版本切换时传） */
   summary: (realm?: Realm) => get<StatsSummary>('/api/stats/summary', {realm}),
-  daily: (days = 30, realm?: Realm) => get<UsagePoint[]>('/api/stats/daily', {days, realm}),
+  daily: (days = 30, realm?: Realm, range?: StatsRange) =>
+    get<UsagePoint[]>('/api/stats/daily', {days, realm, ...range}),
   /**
    * 某天**按小时**的用量（默认今天）。「今日」趋势图用它 —— 范围只有一天时
    * 按天聚合只有一根柱子。后端固定返回 24 个桶（补零），前端不必再补。
@@ -695,12 +783,18 @@ export const statsApi = {
     get<UsageHourPoint[]>('/api/stats/hourly', {day, realm}),
 
   /** 积分收支（收入 / 支出）按天聚合 + 今日 / 近 7 天合计 */
-  creditsFlow: (days = 30, realm?: Realm) =>
-    get<CreditsFlow>('/api/stats/credits', {days, realm}),
-  byModel: (days = 30, realm?: Realm) =>
-    get<UsageBreakdown[]>('/api/stats/by-model', {days, realm}),
-  byKey: (days = 30, realm?: Realm) =>
-    get<UsageBreakdown[]>('/api/stats/by-key', {days, realm}),
+  creditsFlow: (days = 30, realm?: Realm, range?: StatsRange) =>
+    get<CreditsFlow>('/api/stats/credits', {days, realm, ...range}),
+  byModel: (days = 30, realm?: Realm, range?: StatsRange) =>
+    get<UsageBreakdown[]>('/api/stats/by-model', {days, realm, ...range}),
+  byKey: (days = 30, realm?: Realm, range?: StatsRange) =>
+    get<UsageBreakdown[]>('/api/stats/by-key', {days, realm, ...range}),
+  /** 按「日期 × 账号」聚合（issue #402）；同一范围解析规则 */
+  byAccount: (days = 30, realm?: Realm, range?: StatsRange) =>
+    get<AccountUsageResponse>('/api/stats/by-account', {days, realm, ...range}),
+  /** 按「账号 × 模型」聚合（issue #369） */
+  byAccountModel: (days = 30, realm?: Realm, range?: StatsRange) =>
+    get<AccountModelUsageResponse>('/api/stats/by-account-model', {days, realm, ...range}),
   /**
    * 上游自己那份统计（issue #59）。口径与本页其它数字不同：含**直连上游**的调用，
    * 且是自上游进程启动以来的累计（没有时段概念）。

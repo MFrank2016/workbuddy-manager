@@ -17,10 +17,10 @@ from . import config, db, redpacket, security
 from .iputil import client_ip
 from .stdio_utf8 import force_utf8_stdio
 from .routers import (
-    accounts, accountrisk as accountrisk_router, anthropic, auth, gateway, keys, logs,
+    accounts, accountrisk as accountrisk_router, anthropic, auth, balance, gateway, keys, logs,
     models, panel, playground,
     pgsync as pgsync_router, redpackets, responses, security as security_router,
-    proxies, settings, stats, system, tokens, tools, upstreams,
+    proxies, settings, stats, system, tap as tap_router, tokens, tools, upstreams,
     watchdog as watchdog_router,
 )
 from .services import (
@@ -154,7 +154,7 @@ def _warn_if_exposed() -> None:
 
 app = FastAPI(
     title='WorkBuddy Manager',
-    version='2.11.10-manager.1',
+    version='2.11.14-manager.1',
     lifespan=lifespan,
     # 生产环境默认关闭交互式文档与 OpenAPI 描述：
     # 它们会把管理接口全貌（路径、参数、结构）暴露给任何未认证访问者，
@@ -301,6 +301,9 @@ app.include_router(redpackets.router)
 # 抽奖：**公开端点**（收到链接的人不需要账号），单独挂便于区分边界
 app.include_router(redpackets.claim_router)
 app.include_router(logs.router)
+# 调用抓包（Trace Tap）：把每次调用的完整上下文留在面板里回放与对比，
+# 与请求日志是两套数据（见 services/tap.py 的模块注释）
+app.include_router(tap_router.router)
 app.include_router(stats.router)
 app.include_router(security_router.router)
 # 管理面作用域化 API Token（见 docs/api-tokens.md）；接口本身只接受会话鉴权
@@ -319,6 +322,8 @@ app.include_router(models.router)
 app.include_router(panel.router)
 app.include_router(playground.router)
 app.include_router(gateway.router)
+# 余额协议（/api/usage/token/ 与 /api/status）：客户端面板据此显示剩余额度
+app.include_router(balance.router)
 # Anthropic Messages API 兼容层（/v1/messages）——给只认该协议的客户端用
 app.include_router(anthropic.router)
 # OpenAI Responses API 兼容层（/v1/responses、/responses）——给 Codex /
