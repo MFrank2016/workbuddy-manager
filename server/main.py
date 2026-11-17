@@ -1,4 +1,5 @@
 """WorkBuddy Manager 入口：管理 API + 对外反代网关 + 静态前端托管。"""
+
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as _StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 
 import json
 import logging
@@ -17,15 +19,45 @@ from . import config, db, redpacket, security
 from .iputil import client_ip
 from .stdio_utf8 import force_utf8_stdio
 from .routers import (
-    accounts, accountrisk as accountrisk_router, anthropic, auth, balance, gateway, keys, logs,
-    models, panel, playground,
-    pgsync as pgsync_router, redpackets, responses, security as security_router,
-    proxies, settings, stats, system, tap as tap_router, tokens, tools, upstreams,
+    accounts,
+    accountrisk as accountrisk_router,
+    anthropic,
+    auth,
+    balance,
+    gateway,
+    keys,
+    logs,
+    models,
+    panel,
+    playground,
+    pgsync as pgsync_router,
+    redpackets,
+    responses,
+    security as security_router,
+    proxies,
+    settings,
+    stats,
+    system,
+    tap as tap_router,
+    tokens,
+    tools,
+    upstreams,
     watchdog as watchdog_router,
 )
 from .services import (
-    accountlog, accountrisk, autoupdate, cooling, dailyplan, modelrecovery, modelroutes,
-    pgsync, renew, tasklog, taskrun, watchdog as watchdog_service,
+    accountlog,
+    accountrisk,
+    autoupdate,
+    cooling,
+    dailyplan,
+    gatewaycors,
+    modelrecovery,
+    modelroutes,
+    pgsync,
+    renew,
+    tasklog,
+    taskrun,
+    watchdog as watchdog_service,
 )
 
 # 最早时刻把标准输出/错误钉成 UTF-8：Windows 中文区域默认按 cp936 编码，日志里
@@ -44,21 +76,23 @@ async def lifespan(app: FastAPI):
     weak_admins = security.weak_admin_passwords()
     if weak_admins:
         # 不拒绝启动：用户需要先进面板改密码。日志必须足够醒目。
-        logger.error('管理员仍在使用常见弱口令：%s。请立即在「设置 → 管理用户」'
-                     '中修改；本次生产事故的入口就是 admin123。',
-                     '、'.join(weak_admins))
+        logger.error(
+            "管理员仍在使用常见弱口令：%s。请立即在「设置 → 管理用户」"
+            "中修改；本次生产事故的入口就是 admin123。",
+            "、".join(weak_admins),
+        )
     _warn_if_exposed()
     _warn_weak_upstream_key()
     # 旧 `model_map` 搬进 `model_routes`（契约 §2，幂等）：升级不能要求用户
     # 重填路由。旧表**原样保留**，所以回退只需清空新表（见 modelroutes.rollback）。
     moved = modelroutes.backfill_model_routes()
     if moved:
-        logger.info('已把 %d 条旧模型映射迁移到 model_routes', moved)
+        logger.info("已把 %d 条旧模型映射迁移到 model_routes", moved)
     # 给「抽奖码」这一列上线之前建的红包补码（幂等）：没有码就拼不出抽奖链接，
     # 等于那些红包只能自己发 key、没法让大家抽。
     filled = redpacket.backfill_codes()
     if filled:
-        logger.info('为 %d 个旧红包补上了抽奖码', filled)
+        logger.info("为 %d 个旧红包补上了抽奖码", filled)
     # 后台采集上游自动任务日志（旅行/活跃/签到/保活），容器日志会被重建清掉，
     # 这里解析后落库长期保留，界面才能看到「这趟旅行领了多少积分」
     tasklog.start_collector()
@@ -118,20 +152,21 @@ def _warn_weak_upstream_key() -> None:
     读不到配置（本地开发没有上游）时静默跳过。
     """
     try:
-        cfg = json.loads(config.UPSTREAM_CONFIG.read_text(encoding='utf-8'))
+        cfg = json.loads(config.UPSTREAM_CONFIG.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return
-    key = str(cfg.get('api_key') or '').strip()
+    key = str(cfg.get("api_key") or "").strip()
     if not key:
         logger.error(
-            '上游 config.json 的 api_key 为空：%s 的全部端点（对话、状态、统计、'
-            '管理）此刻不需要任何凭据。请在「设置 → 上游」立即配置强 api_key。',
+            "上游 config.json 的 api_key 为空：%s 的全部端点（对话、状态、统计、"
+            "管理）此刻不需要任何凭据。请在「设置 → 上游」立即配置强 api_key。",
             config.UPSTREAM_CONFIG,
         )
-    elif key.lower() in ('test_key', 'changeme', 'your_api_key'):
+    elif key.lower() in ("test_key", "changeme", "your_api_key"):
         logger.error(
-            '上游 api_key 仍是样例值 %r：等同于公开，任何知道默认值的人都能'
-            '消耗账号池积分。请立即改为强随机值。', key,
+            "上游 api_key 仍是样例值 %r：等同于公开，任何知道默认值的人都能"
+            "消耗账号池积分。请立即改为强随机值。",
+            key,
         )
 
 
@@ -143,34 +178,35 @@ def _warn_if_exposed() -> None:
     `iputil.client_ip` 从源头修掉（只在 TCP 对端来自可信网段时才采信转发头），
     这里的提示是纵深防御——少一层暴露就少一类风险。
     """
-    if config.HOST not in ('0.0.0.0', '::'):
+    if config.HOST not in ("0.0.0.0", "::"):
         return
     logger.warning(
-        '服务监听在 %s（所有网卡）：请确认 7864 端口没有直接暴露到公网，'
-        '仅在反向代理后使用；直连会让来源 IP 类管控与登录锁定失去意义。',
+        "服务监听在 %s（所有网卡）：请确认 7864 端口没有直接暴露到公网，"
+        "仅在反向代理后使用；直连会让来源 IP 类管控与登录锁定失去意义。",
         config.HOST,
     )
 
 
 app = FastAPI(
-    title='WorkBuddy Manager',
-    version='2.11.14-manager.1',
+    title="WorkBuddy Manager",
+    version="2.11.17-manager.1",
     lifespan=lifespan,
     # 生产环境默认关闭交互式文档与 OpenAPI 描述：
     # 它们会把管理接口全貌（路径、参数、结构）暴露给任何未认证访问者，
     # 便于攻击者摸清面。需要时设 WB_ENABLE_DOCS=1 打开。
-    docs_url='/docs' if config.ENABLE_DOCS else None,
-    redoc_url='/redoc' if config.ENABLE_DOCS else None,
-    openapi_url='/openapi.json' if config.ENABLE_DOCS else None,
+    docs_url="/docs" if config.ENABLE_DOCS else None,
+    redoc_url="/redoc" if config.ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if config.ENABLE_DOCS else None,
 )
+
 
 def _validate_cors_origins(origins: list[str]) -> None:
     """`*` 与凭据模式互斥：命中直接抛错，让服务起不来（配置错误要在启动时暴露）。"""
-    if any(o.strip() == '*' for o in origins):
+    if any(o.strip() == "*" for o in origins):
         raise RuntimeError(
-            'WB_CORS_ORIGINS 含 `*` 且管理端启用 Cookie 凭据：任意网站都能冒用'
-            '管理员身份读写 /api/*。请改为列出具体来源（逗号分隔），或留空'
-            '（同源部署，默认）。'
+            "WB_CORS_ORIGINS 含 `*` 且管理端启用 Cookie 凭据：任意网站都能冒用"
+            "管理员身份读写 /api/*。请改为列出具体来源（逗号分隔），或留空"
+            "（同源部署，默认）。"
         )
 
 
@@ -188,9 +224,209 @@ if config.CORS_ORIGINS:
         CORSMiddleware,
         allow_origins=config.CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=['*'],
-        allow_headers=['*'],
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
+
+# ── 数据面 CORS（`/v1`、`/v2`）────────────────────────────────────
+#
+# 与上面 `WB_CORS_ORIGINS` 是**两套**东西，别合并：
+#   · 上面那套管 `/api/*`（Cookie 会话），`allow_credentials=True`，禁止 `*`；
+#   · 这一套管 `/v1`、`/v2`（`Authorization: Bearer`），不涉及 Cookie，因此
+#     可以允许 `*` —— 任何网页都能跨域发请求，但拿不到密钥还是调不动。
+#
+# 为什么不用 `CORSMiddleware`：它的 allow_origins 是启动时固定的，改配置要重启。
+# 而这是面板上的配置项 —— 改完不生效会被当成「没保存成功」，所以这里每请求现读
+# 设置（读 SQLite 一行），即时生效。
+#
+# 预检由这里直接应答：`/v1/*` 只有 POST 路由，OPTIONS 落到路由表会被 405，
+# 浏览器那边就报跨域失败 —— 这是 issue #445 现象的直接来源。
+_CORS_ALLOW_HEADERS = (
+    "authorization,content-type,x-api-key,anthropic-version,x-trace-id"
+)
+
+# 预检里回显 `Access-Control-Request-Headers` 的白名单前缀/全名。
+#
+# 为什么不能直接把请求方要的头原样回显：那等于对任意头放行。但只回一份固定
+# 列表又会挡住真实客户端 —— OpenAI SDK 会带 `openai-organization`、
+# `openai-beta`，Anthropic SDK 会带 `anthropic-beta`，这些请求会因为预检失败
+# 而根本发不出去。折中：命名空间前缀 + 明确列出的头名，其余一律不放。
+_CORS_ALLOWED_HEADER_EXACT = frozenset(_CORS_ALLOW_HEADERS.split(","))
+_CORS_ALLOWED_HEADER_PREFIXES = ("x-stainless-", "anthropic-", "openai-")
+
+
+def _echo_request_headers(requested: str) -> str:
+    """把预检请求要的头裁到白名单内，返回可直接写进响应头的值。
+
+    返回空串表示「一个都不允许」——调用方据此把整个预检拒掉，而不是给一个
+    缺头的允许响应（那样浏览器照样拦，但报错方向会误导人）。
+    """
+    wanted: list[str] = []
+    for raw in (requested or "").split(","):
+        name = raw.strip().lower()
+        if not name or not name.isascii():
+            continue
+        # 头名只允许 token 字符（RFC 7230）——防止有人拿逗号/换行拼出额外的头
+        if any(ch not in "abcdefghijklmnopqrstuvwxyz0123456789-_" for ch in name):
+            continue
+        if name in _CORS_ALLOWED_HEADER_EXACT or name.startswith(
+            _CORS_ALLOWED_HEADER_PREFIXES
+        ):
+            # 只有前缀、没有后半截（如 `openai-`）不是有效头名
+            if name.endswith("-"):
+                continue
+            if name not in wanted:
+                wanted.append(name)
+    return ",".join(wanted)
+
+
+_CORS_ALLOW_METHODS = "GET,POST,OPTIONS"
+
+
+def _merge_vary_origin(headers: list[tuple[bytes, bytes]]) -> list[tuple[bytes, bytes]]:
+    """把 `Origin` 并进 `Vary`（已有值保留）。
+
+    CORS 响应的缓存正确性依赖 `Vary: Origin`：同一个 URL 对不同来源回不同的
+    `Access-Control-Allow-Origin`，不声明就会让共享缓存把一份响应发给另一个来源。
+    下游可能已经写了 `Vary: Accept-Encoding`（压缩），所以这里**合并**而不是追加
+    一条独立的 `Vary`（多条 Vary 的语义是「所有值的并集」，但不少代理只看第一条）。
+    """
+    out: list[tuple[bytes, bytes]] = []
+    merged: list[str] = []
+    for key, value in headers:
+        if key.lower() != b"vary":
+            out.append((key, value))
+            continue
+        for item in value.decode("latin-1").split(","):
+            name = item.strip()
+            if name and not any(n.lower() == name.lower() for n in merged):
+                merged.append(name)
+    if not any(n.lower() == "origin" for n in merged):
+        merged.append("Origin")
+    # 只写一条 Vary：多条虽然语义上是并集，但不少代理/缓存实现只看第一条
+    out.append((b"vary", ", ".join(merged).encode("latin-1")))
+    return out
+
+
+class GatewayCorsMiddleware:
+    """纯 ASGI：只处理数据面路径，来源白名单每次现读面板设置。"""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path") or ""
+        if not gatewaycors.is_data_api_path(path):
+            await self.app(scope, receive, send)
+            return
+
+        headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1")
+            for k, v in scope.get("headers") or []
+        }
+        origin = headers.get("origin") or ""
+        cfg = gatewaycors.settings()
+        allow = gatewaycors.allow_origin_value(origin, cfg)
+
+        # 预检：直接应答，不进路由（进了也是 405）。
+        if scope.get("method") == "OPTIONS" and headers.get(
+            "access-control-request-method"
+        ):
+            if not allow:
+                # 来源未放行：回 403 而不是静默 200 —— 静默放行会让浏览器在
+                # 真实请求上才失败，用户看不到「预检被拒」这个明确信号。
+                # 403 也带 `Vary: Origin`：否则中间缓存可能把一个来源的拒绝
+                # 结果复用给另一个来源。
+                response = JSONResponse(
+                    {
+                        "error": {
+                            "message": "来源不在网关 CORS 白名单内",
+                            "type": "cors_error",
+                            "code": "origin_not_allowed",
+                        }
+                    },
+                    status_code=403,
+                    headers={"Vary": "Origin"},
+                )
+                await response(scope, receive, send)
+                return
+            # 没有 `Access-Control-Request-Headers` 是**合法**的（简单请求的
+            # 预检只问方法）；只有「要了头但一个都不在白名单里」才拒。
+            raw_requested = headers.get("access-control-request-headers") or ""
+            requested = _echo_request_headers(raw_requested)
+            if raw_requested.strip() and not requested:
+                response = JSONResponse(
+                    {
+                        "error": {
+                            "message": "预检请求了不被允许的自定义请求头",
+                            "type": "cors_error",
+                            "code": "header_not_allowed",
+                        }
+                    },
+                    status_code=403,
+                    headers={"Vary": "Origin"},
+                )
+                await response(scope, receive, send)
+                return
+            extra = [
+                (b"access-control-allow-origin", allow.encode("latin-1")),
+                (b"access-control-allow-methods", _CORS_ALLOW_METHODS.encode()),
+                (b"access-control-allow-headers", requested.encode("latin-1")),
+                (b"access-control-max-age", str(cfg["max_age"]).encode()),
+                (b"vary", b"Origin"),
+            ]
+            await send({"type": "http.response.start", "status": 204, "headers": extra})
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        if not allow:
+            await self.app(scope, receive, send)
+            return
+
+        # 普通请求：补上 CORS 头。注意**不加** allow-credentials —— 数据面用
+        # Bearer，不需要 Cookie；带上一旦将来来源放宽成 `*` 就会与规范冲突。
+        #
+        # **必须先删掉下游已有的同名头再加自己的**：`WB_CORS_ORIGINS` 装上全局
+        # `CORSMiddleware` 时它也会处理 `/v1`，两层各加一次的结果是
+        # `Access-Control-Allow-Origin: https://a, https://a` —— 浏览器按单个值
+        # 解析，重复值直接判定为非法来源，表现为「明明加了白名单还是跨域」。
+        # 实测确认过（见 test_gateway_cors.GlobalCorsCoexistenceTest）。
+        # 同理丢掉对方的 allow-credentials：数据面不该声明它。
+        async def send_with_cors(message):
+            if message.get("type") == "http.response.start":
+                message = dict(message)
+                drop = {
+                    b"access-control-allow-origin",
+                    b"access-control-allow-credentials",
+                }
+                headers = [
+                    (k, v)
+                    for k, v in message.get("headers") or []
+                    if k.lower() not in drop
+                ]
+                headers.append(
+                    (b"access-control-allow-origin", allow.encode("latin-1"))
+                )
+                if b"access-control-expose-headers" not in {
+                    k.lower() for k, _ in headers
+                }:
+                    headers.append(
+                        (b"access-control-expose-headers", b"x-trace-id,x-request-id")
+                    )
+                # Vary 必须**并进已有值**，不能「有就跳过」：下游可能已经带了
+                # `Vary: Accept-Encoding`（压缩中间件），跳过就等于没声明按 Origin
+                # 区分，共享缓存会把 A 来源的响应复用给 B 来源。
+                headers = _merge_vary_origin(headers)
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_cors)
+
+
+app.add_middleware(GatewayCorsMiddleware)
 
 # 管理端请求体上限。网关那条路有自己的逐块校验（gateway._read_json_body），
 # 但 `/api/*` 此前**没有任何上限** —— 未鉴权的 `/api/login` 就能用大 body
@@ -203,10 +439,10 @@ MAX_API_BODY_BYTES = 16 * 1024 * 1024
 # 上传本身还要过会话管理员鉴权，且落盘后立刻做 tar.gz 结构与 .version 校验。
 # 与 `updater.PACKAGE_MAX_BYTES` 必须一致（有测试盯着，别只改一边）。
 MAX_PACKAGE_BODY_BYTES = 64 * 1024 * 1024
-PACKAGE_UPLOAD_PATHS = ('/api/system/update-package',)
+PACKAGE_UPLOAD_PATHS = ("/api/system/update-package",)
 
 
-@app.middleware('http')
+@app.middleware("http")
 async def limit_api_body(request: Request, call_next):
     """给 `/api/*` 的请求体加上限（上传升级包那条路放宽，见上面的常量）。
 
@@ -215,16 +451,19 @@ async def limit_api_body(request: Request, call_next):
     不带该头的分块请求在这里声明为 0、拦不住，由下面的
     `ApiBodyLimitMiddleware` 在**实际读取层**强制。
     """
-    if request.url.path.startswith('/api/'):
+    if request.url.path.startswith("/api/"):
         try:
-            declared = int(request.headers.get('content-length') or 0)
+            declared = int(request.headers.get("content-length") or 0)
         except ValueError:
             declared = 0
-        limit = (MAX_PACKAGE_BODY_BYTES
-                 if request.url.path in PACKAGE_UPLOAD_PATHS else MAX_API_BODY_BYTES)
+        limit = (
+            MAX_PACKAGE_BODY_BYTES
+            if request.url.path in PACKAGE_UPLOAD_PATHS
+            else MAX_API_BODY_BYTES
+        )
         if declared > limit:
             return JSONResponse(
-                {'detail': f'请求体过大（上限 {limit // 1024 // 1024} MB）'},
+                {"detail": f"请求体过大（上限 {limit // 1024 // 1024} MB）"},
                 status_code=413,
             )
     return await call_next(request)
@@ -254,27 +493,33 @@ class ApiBodyLimitMiddleware:
     开始写响应，所以 413 是该连接上唯一的响应，不会出现"半个响应 + 413"。
     """
 
-    def __init__(self, app, *, limit: int = MAX_API_BODY_BYTES,
-                 package_limit: int = MAX_PACKAGE_BODY_BYTES,
-                 package_paths: tuple = PACKAGE_UPLOAD_PATHS) -> None:
+    def __init__(
+        self,
+        app,
+        *,
+        limit: int = MAX_API_BODY_BYTES,
+        package_limit: int = MAX_PACKAGE_BODY_BYTES,
+        package_paths: tuple = PACKAGE_UPLOAD_PATHS,
+    ) -> None:
         self.app = app
         self.limit = limit
         self.package_limit = package_limit
         self.package_paths = package_paths
 
     async def __call__(self, scope, receive, send):
-        if scope.get('type') != 'http' or not scope.get('path', '').startswith('/api/'):
+        if scope.get("type") != "http" or not scope.get("path", "").startswith("/api/"):
             await self.app(scope, receive, send)
             return
-        limit = (self.package_limit
-                 if scope['path'] in self.package_paths else self.limit)
+        limit = (
+            self.package_limit if scope["path"] in self.package_paths else self.limit
+        )
         received = 0
 
         async def limited_receive():
             nonlocal received
             message = await receive()
-            if message.get('type') == 'http.request':
-                received += len(message.get('body') or b'')
+            if message.get("type") == "http.request":
+                received += len(message.get("body") or b"")
                 if received > limit:
                     raise _ApiBodyTooLarge()
             return message
@@ -283,13 +528,44 @@ class ApiBodyLimitMiddleware:
             await self.app(scope, limited_receive, send)
         except _ApiBodyTooLarge:
             response = JSONResponse(
-                {'detail': f'请求体过大（上限 {limit // 1024 // 1024} MB）'},
+                {"detail": f"请求体过大（上限 {limit // 1024 // 1024} MB）"},
                 status_code=413,
             )
             await response(scope, receive, send)
 
 
 app.add_middleware(ApiBodyLimitMiddleware)
+
+# 压缩静态资源（web/out 下的 JS/CSS，首屏 2 MB 的大头）。
+#
+# 为什么**只压静态资源**而不是全局：
+#   · 本应用外层还有 `@app.middleware('http')`（cache_headers / 限流），那层会把
+#     下游响应包成**流式**转发，Starlette 的 GZipMiddleware 遇到流式响应会无条件
+#     压缩，`minimum_size` 直接失效 —— 实测 140 字节的 /api/status 也被压了，
+#     白白付 CPU 与几字节头开销。
+#   · 全局压缩还会碰到 `/v1` 的流式对话；虽然 Starlette 会跳过 text/event-stream，
+#     但静态路径白名单更明确，不依赖它对 content-type 的判定。
+_STATIC_COMPRESS_SUFFIXES = (".js", ".css", ".svg", ".json", ".map", ".txt", ".woff2")
+
+
+class StaticGzipMiddleware:
+    """只对静态产物做 gzip；其余请求原样穿过（含 /v1 流式与管理面 JSON）。"""
+
+    def __init__(self, app, *, minimum_size: int = 1024) -> None:
+        self.app = app
+        self.gz = GZipMiddleware(app, minimum_size=minimum_size)
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("method") in ("GET", "HEAD"):
+            path = scope.get("path") or ""
+            if path.startswith("/_next/") or path.endswith(_STATIC_COMPRESS_SUFFIXES):
+                await self.gz(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+if config.GZIP_ENABLED:
+    app.add_middleware(StaticGzipMiddleware, minimum_size=config.GZIP_MIN_SIZE)
 
 # ── 路由注册顺序很重要：先 API / 网关，最后挂静态文件 ──
 app.include_router(auth.router)
@@ -334,7 +610,7 @@ app.include_router(responses.router)
 app.include_router(tools.router)
 
 
-@app.middleware('http')
+@app.middleware("http")
 async def cache_headers(request: Request, call_next):
     """按内容性质设置缓存策略与安全响应头。
 
@@ -356,44 +632,54 @@ async def cache_headers(request: Request, call_next):
     # 为什么放中间件而不是 current_user 里：那个函数是 FastAPI 依赖，只负责
     # **解析身份**，在它里面写响应会耦合出不必要的层，而且它被大量接口调用、
     # 有的还是只读的。中间件是唯一能看到「响应对象 + 请求状态」的地方。
-    if getattr(request.state, 'session_renew', False):
+    if getattr(request.state, "session_renew", False):
         try:
-            token = request.cookies.get(config.COOKIE_NAME) or ''
+            token = request.cookies.get(config.COOKIE_NAME) or ""
             cfg = security.load_users()
-            obj = security._unsign(token, cfg['secret']) or {}
-            username = str(obj.get('username') or '')
+            obj = security._unsign(token, cfg["secret"]) or {}
+            username = str(obj.get("username") or "")
             if username:
                 # orig 原样延续 —— 续期只推后**空闲截止**，不延长**总寿命**。
                 # role 传空：鉴权一律以用户表为准（载荷里的 role 仅作展示参考）。
-                fresh = security.issue_token(username, '', orig=int(obj.get('orig') or 0) or None)
+                fresh = security.issue_token(
+                    username, "", orig=int(obj.get("orig") or 0) or None
+                )
                 response.set_cookie(
-                    config.COOKIE_NAME, fresh,
-                    max_age=config.SESSION_DAYS * 86400, httponly=True,
-                    samesite='lax', secure=security.cookie_secure(request), path='/',
+                    config.COOKIE_NAME,
+                    fresh,
+                    max_age=config.SESSION_DAYS * 86400,
+                    httponly=True,
+                    samesite="lax",
+                    secure=security.cookie_secure(request),
+                    path="/",
                 )
         except Exception as exc:  # noqa: BLE001
             # 续期失败不能让请求失败 —— 用户这次照常，只是下次要重登
-            logger.warning('会话续期失败（不影响本次请求）: %s', exc)
+            logger.warning("会话续期失败（不影响本次请求）: %s", exc)
 
     path = request.url.path
-    if path.startswith('/_next/static/'):
+    if path.startswith("/_next/static/"):
         # 文件名含内容哈希，内容变了文件名就变，可长期强缓存
-        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
-    elif path.startswith(('/api/', '/v1/', '/v2/', '/healthz')):
-        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'
-        response.headers['Pragma'] = 'no-cache'
-    elif path.startswith('/favicon/') or path.endswith(('.png', '.ico', '.svg', '.woff2', '.webmanifest')):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith(("/api/", "/v1/", "/v2/", "/healthz")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+    elif path.startswith("/favicon/") or path.endswith(
+        (".png", ".ico", ".svg", ".woff2", ".webmanifest")
+    ):
         # 图标 / 字体等静态资源，内容基本不变，缓存一天
-        response.headers['Cache-Control'] = 'public, max-age=86400'
+        response.headers["Cache-Control"] = "public, max-age=86400"
     else:
-        response.headers['Cache-Control'] = 'no-cache'
+        response.headers["Cache-Control"] = "no-cache"
 
-    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-    response.headers.setdefault('X-Frame-Options', 'DENY')
-    response.headers.setdefault('Referrer-Policy', 'no-referrer')
-    response.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault(
-        'Content-Security-Policy',
+        "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+    )
+    response.headers.setdefault(
+        "Content-Security-Policy",
         "default-src 'self'; "
         "img-src 'self' data: blob:; "
         "font-src 'self' data:; "
@@ -407,12 +693,12 @@ async def cache_headers(request: Request, call_next):
     return response
 
 
-@app.get('/api/sysinfo')
+@app.get("/api/sysinfo")
 def sysinfo(user: dict = Depends(security.current_user)) -> dict:
     """服务信息。需要登录 —— 路径类信息不应对未认证访问者暴露。"""
     return {
-        'service': 'workbuddy-manager',
-        'version': app.version,
+        "service": "workbuddy-manager",
+        "version": app.version,
     }
 
 
@@ -423,8 +709,8 @@ def _looks_like_traversal(full_path: str) -> bool:
     拦截一律由 `_safe_static_path` 的包含性校验负责，这里只是让安全事件
     留下痕迹：静态路径原本不记录任何访问日志，万一被利用了也无从发现。
     """
-    p = (full_path or '').replace(chr(92), '/')
-    return '..' in p.split('/') or p.startswith('/') or ':' in p
+    p = (full_path or "").replace(chr(92), "/")
+    return ".." in p.split("/") or p.startswith("/") or ":" in p
 
 
 def _safe_static_path(full_path: str) -> Path | None:
@@ -446,7 +732,7 @@ def _safe_static_path(full_path: str) -> Path | None:
         root = config.STATIC_DIR.resolve()
         # 绝对路径（如 full_path 以 / 开头或形如 C:\...）会被 Path 当作新根，
         # 这里先剥掉前导分隔符，再统一在后面做包含性校验。
-        candidate = (root / full_path.lstrip('/\\')).resolve()
+        candidate = (root / full_path.lstrip("/\\")).resolve()
     except (OSError, ValueError, RuntimeError):
         # resolve() 在符号链接成环等情况下可能抛错：一律视为不可访问
         return None
@@ -462,9 +748,9 @@ def _is_document_request(request: Request) -> bool:
     用的是 `fetch`（`Accept: */*` 或 `text/x-component`）并带 `RSC: 1` 头。
     两者必须分开：前者拿到的若是 flight 文本，用户看到的就是满屏原始数据。
     """
-    if request.headers.get('rsc'):
+    if request.headers.get("rsc"):
         return False
-    return 'text/html' in (request.headers.get('accept') or '').lower()
+    return "text/html" in (request.headers.get("accept") or "").lower()
 
 
 def _rsc_page_for(full_path: str) -> str | None:
@@ -484,64 +770,89 @@ def _rsc_page_for(full_path: str) -> str | None:
     与 `<页>.html`（根页面就是这种：`index.html` + `index.txt`）。少认一种，
     对应形态的页面在真机上就会继续显示原始数据。
     """
-    p = (full_path or '').strip('/')
-    if not p.endswith('.txt'):
+    p = (full_path or "").strip("/")
+    if not p.endswith(".txt"):
         return None
     stem = p[:-4]
-    if stem.endswith('/index'):
-        stem = stem[: -len('/index')]
-    elif stem == 'index':
-        stem = ''
-    candidates = (f'{stem}/index.html' if stem else 'index.html',
-                  f'{stem}.html' if stem else 'index.html')
+    if stem.endswith("/index"):
+        stem = stem[: -len("/index")]
+    elif stem == "index":
+        stem = ""
+    candidates = (
+        f"{stem}/index.html" if stem else "index.html",
+        f"{stem}.html" if stem else "index.html",
+    )
     if not any(_safe_static_path(c) is not None for c in candidates):
-        return None          # 没有同名页面 → 是真实文件，按普通静态资源处理
-    return f'/{stem}' if stem else '/'
+        return None  # 没有同名页面 → 是真实文件，按普通静态资源处理
+    return f"/{stem}" if stem else "/"
 
 
 @app.exception_handler(_StarletteHTTPException)
-async def _json_http_error(request: Request, exc: _StarletteHTTPException) -> JSONResponse:
+async def _json_http_error(
+    request: Request, exc: _StarletteHTTPException
+) -> JSONResponse:
     """`/v1`、`/v2` 下的 404/405 一律回 JSON。
 
     以前 `GET /v1/chat/completions` 会落到 SPA 兜底、返回整页 HTML（还带 404 的
     Next 外壳），客户端解析 HTML 只能得到更难排查的错误。其余路径保持原样。
     """
-    headers = getattr(exc, 'headers', None)
-    if request.url.path.startswith(('/v1/', '/v2/')):
-        code = 'method_not_allowed' if exc.status_code == 405 else 'not_found'
-        return JSONResponse({'error': {'message': str(exc.detail),
-                                       'type': 'invalid_request_error',
-                                       'code': code}},
-                            status_code=exc.status_code, headers=headers)
-    return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers=headers)
+    headers = getattr(exc, "headers", None)
+    if request.url.path.startswith(("/v1/", "/v2/")):
+        code = "method_not_allowed" if exc.status_code == 405 else "not_found"
+        return JSONResponse(
+            {
+                "error": {
+                    "message": str(exc.detail),
+                    "type": "invalid_request_error",
+                    "code": code,
+                }
+            },
+            status_code=exc.status_code,
+            headers=headers,
+        )
+    return JSONResponse(
+        {"detail": exc.detail}, status_code=exc.status_code, headers=headers
+    )
 
 
 if config.STATIC_DIR.is_dir():
-    app.mount('/_next', StaticFiles(directory=str(config.STATIC_DIR / '_next')), name='next-assets')
-    if (config.STATIC_DIR / 'favicon.ico').exists():
-        @app.get('/favicon.ico', include_in_schema=False)
+    app.mount(
+        "/_next",
+        StaticFiles(directory=str(config.STATIC_DIR / "_next")),
+        name="next-assets",
+    )
+    if (config.STATIC_DIR / "favicon.ico").exists():
+
+        @app.get("/favicon.ico", include_in_schema=False)
         def favicon() -> FileResponse:
-            return FileResponse(config.STATIC_DIR / 'favicon.ico')
+            return FileResponse(config.STATIC_DIR / "favicon.ico")
 
-    @app.get('/', include_in_schema=False)
+    @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
-        return FileResponse(config.STATIC_DIR / 'index.html')
+        return FileResponse(config.STATIC_DIR / "index.html")
 
-    @app.get('/{full_path:path}', include_in_schema=False)
+    @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str, request: Request):
         # 网关路径绝不该落到 SPA 外壳：宁可回一条 JSON 404，也不要把首页 HTML
         # 当成接口响应发给客户端。
-        if full_path.startswith(('v1/', 'v2/')):
-            return JSONResponse({'error': {'message': f'未知的接口路径 /{full_path}',
-                                           'type': 'invalid_request_error',
-                                           'code': 'not_found'}}, status_code=404)
+        if full_path.startswith(("v1/", "v2/")):
+            return JSONResponse(
+                {
+                    "error": {
+                        "message": f"未知的接口路径 /{full_path}",
+                        "type": "invalid_request_error",
+                        "code": "not_found",
+                    }
+                },
+                status_code=404,
+            )
         # 优先命中导出的静态页面 / 资源，否则回退到 404 页面。
         # 所有路径都必须先通过 _safe_static_path（越界即 None → 404）。
         #
         # 越界尝试会记一条 WARN 日志：这类请求 100% 是攻击或扫描行为，
         # 之前不记录任何痕迹，出事后无从追溯。日志只写路径，不含内容。
         if _looks_like_traversal(full_path):
-            logger.warning('拦截疑似路径穿越请求: %r', full_path[:300])
+            logger.warning("拦截疑似路径穿越请求: %r", full_path[:300])
         # ① 文档型请求命中 RSC 数据文件 → 送回对应页面（issue #48）。
         # 见 `_rsc_page_for` 的说明：客户端路由的兜底分支会把浏览器整页导航到
         # `<页>/index.txt`，那边返回的是 flight 文本，用户看到满屏原始数据、
@@ -551,17 +862,17 @@ if config.STATIC_DIR.is_dir():
             if page is not None:
                 # 补上子路径前缀：反代剥掉前缀后才到这里，但 Location 是发回浏览器
                 # 的绝对地址，不带前缀就会跳到域名根（另一个站点）上。
-                return RedirectResponse(f'{config.BASE_PATH}{page}', status_code=302)
+                return RedirectResponse(f"{config.BASE_PATH}{page}", status_code=302)
         target = _safe_static_path(full_path)
         if target is not None:
             return FileResponse(target)
-        index_candidate = _safe_static_path(f'{full_path}/index.html')
+        index_candidate = _safe_static_path(f"{full_path}/index.html")
         if index_candidate is not None:
             return FileResponse(index_candidate)
-        not_found = config.STATIC_DIR / '404.html'
+        not_found = config.STATIC_DIR / "404.html"
         if not_found.is_file():
             return FileResponse(not_found, status_code=404)
-        return JSONResponse({'error': 'not found'}, status_code=404)
+        return JSONResponse({"error": "not found"}, status_code=404)
 
 
 # ── 子路径部署（反向代理前缀）────────────────────────────────────────
@@ -585,26 +896,26 @@ class StripBasePathMiddleware:
     def __init__(self, app, prefix: str) -> None:
         self.app = app
         self.prefix = prefix
-        self._prefix_slash = prefix + '/'
+        self._prefix_slash = prefix + "/"
 
     async def __call__(self, scope, receive, send):
-        if scope.get('type') != 'http':
+        if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
 
-        path = scope.get('path') or '/'
+        path = scope.get("path") or "/"
         if path == self.prefix or path.startswith(self._prefix_slash):
-            stripped = path[len(self.prefix):] or '/'
+            stripped = path[len(self.prefix) :] or "/"
             scope = dict(scope)
-            scope['path'] = stripped
-            scope['raw_path'] = stripped.encode('utf-8')
+            scope["path"] = stripped
+            scope["raw_path"] = stripped.encode("utf-8")
 
         async def send_with_prefix(message):
-            if message.get('type') == 'http.response.start' and message.get('headers'):
+            if message.get("type") == "http.response.start" and message.get("headers"):
                 message = dict(message)
-                message['headers'] = [
-                    (k, self._rewrite_location(v) if k.lower() == b'location' else v)
-                    for k, v in message['headers']
+                message["headers"] = [
+                    (k, self._rewrite_location(v) if k.lower() == b"location" else v)
+                    for k, v in message["headers"]
                 ]
             await send(message)
 
@@ -612,20 +923,23 @@ class StripBasePathMiddleware:
 
     def _rewrite_location(self, value: bytes) -> bytes:
         try:
-            text = value.decode('latin-1')
+            text = value.decode("latin-1")
         except Exception:  # noqa: BLE001
             return value
         # 只处理站内绝对路径（/ 开头，且不是 //host 这种协议相对写法）
-        if not text.startswith('/') or text.startswith('//'):
+        if not text.startswith("/") or text.startswith("//"):
             return value
         # 已经带前缀的不重复叠加（SPA 兜底那处已自己补过）
         if text == self.prefix or text.startswith(self._prefix_slash):
             return value
-        return (self.prefix + text).encode('latin-1')
+        return (self.prefix + text).encode("latin-1")
 
 
 if config.BASE_PATH:
     # add_middleware 后注册的在外层，所以这行放在文件末尾：请求进来先过它，
     # 后面的限流 / 缓存头 / 路由看到的都是剥离后的路径。
     app.add_middleware(StripBasePathMiddleware, prefix=config.BASE_PATH)
-    logger.info('子路径部署：已启用前缀 %s（反代可保留或自行剥离，两者都可用）', config.BASE_PATH)
+    logger.info(
+        "子路径部署：已启用前缀 %s（反代可保留或自行剥离，两者都可用）",
+        config.BASE_PATH,
+    )

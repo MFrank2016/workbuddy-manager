@@ -350,7 +350,8 @@
     "costUnavailableHint": "该模型未收录价目，显示「—」而不是 0",
     "balanceTrend": "余额趋势",
     "balanceTrendDesc": "每个账号每天取最后一次余额快照后跨账号求和；仅覆盖有积分变动记录的日期",
-    "balanceTrendEmpty": "暂无足够的余额变动记录"
+    "balanceTrendEmpty": "暂无足够的余额变动记录",
+    "creditSeries": "积分消耗"
   },
   "accounts": {
     "badgeBanned": "● 账号被封禁",
@@ -681,7 +682,12 @@
     "poolTask_keepalive": "保活刷新",
     "poolTask_travel": "猫猫旅行",
     "poolTask_balance": "余额刷新",
-    "poolTaskDone": "已完成：{task}"
+    "poolTaskDone": "已完成：{task}",
+    "sortManual": "自定义顺序",
+    "sortManualHint": "长按「头像或昵称」可拖动调整顺序；顺序对本面板所有用户生效，只影响显示，不影响上游选号。",
+    "orderSaved": "账号顺序已保存",
+    "orderSaveFailed": "保存账号顺序失败",
+    "refreshOneCredits": "刷新该账号积分"
   },
   "whatsNew": {
     "title": "本次更新：v{version}",
@@ -841,7 +847,10 @@
     "profileRealmConflict": "profile 与版本归属冲突：cn-* 属于国内版，intl-* 属于国际版。",
     "profileAllowedMissing": "该 profile 不在绑定上游密钥的 profiles 允许集内 —— 上游会以 profile_not_allowed 拒绝调用。",
     "profileRealmAuto": "版本归属由 profile 推导（cn-* → 国内版，intl-* → 国际版）。",
-    "profileFollowing": "新建密钥按所选 profile 写入；除非需要区分 CLI/工作台，否则保持不限。"
+    "profileFollowing": "新建密钥按所选 profile 写入；除非需要区分 CLI/工作台，否则保持不限。",
+    "quotaDaily": "每日 Token 限额（0 = 不限）",
+    "quotaDailyHint": "按服务器本地日期计，每天 0 点自动恢复；与上面的总额度各自独立，任一超限即拒绝调用",
+    "dailyUsed": "今日 {used} / {quota}"
   },
   "upstreams": {
     "title": "多上游（账号池分组）",
@@ -1017,7 +1026,8 @@
     "deleteRuleTitle": "删除这条 IP 规则？",
     "deleteRuleDesc": "删除后立即生效：该网段不再受这条规则约束（放行或拦截都随之取消）。",
     "partialLoadFailed": "部分数据加载失败",
-    "notLoaded": "未取到"
+    "notLoaded": "未取到",
+    "reasonDailyQuota": "密钥今日 Token 额度已用尽"
   },
   "models": {
     "title": "模型中心",
@@ -2385,5 +2395,27 @@
     "tokens": "prompt / completion",
     "cache": "缓存 命中 / 未命中",
     "empty": "暂无请求事件"
+  },
+  "gatewayCors": {
+    "loading": "正在读取网关跨域配置…",
+    "loadFailed": "网关跨域配置没取到 —— 这不代表没配置过，请重试。",
+    "title": "网关跨域（CORS）",
+    "desc": "浏览器里的网页**直接**请求本网关的 /v1 接口时，受浏览器的同源策略限制，会先在控制台报「跨域」。这里把允许的来源列出来，浏览器就会放行。\n\n它只管数据面（/v1、/v2），鉴权用 `Authorization: Bearer` 密钥；管理面 /api 的来源由部署时的环境变量 WB_CORS_ORIGINS 决定，不在这个面板里改。",
+    "enable": "启用网关跨域",
+    "enableHint": "关掉时浏览器直连一律被拒；命令行、SDK、服务端程序不受影响（它们不发 Origin）。",
+    "originsTitle": "允许的来源",
+    "originsHint": "一行一个，形如 `https://app.example.com`（不带路径与斜杠）。最多 {max} 条。填 `*` 表示任意来源；本地 file:// 页面填 `null`。",
+    "originPlaceholder": "https://app.example.com",
+    "addOrigin": "添加来源",
+    "maxAge": "预检缓存（秒）",
+    "maxAgeHint": "浏览器记住「这个来源被允许」多久，避免每次请求都发预检。0 = 每次预检都回源。上限 7200。",
+    "wildcardWarn": "来源填了 `*`：任何网页都能读取本网关的响应。密钥仍然有效，但请确认这把密钥本来就允许被那样使用。",
+    "save": "保存",
+    "saved": "网关跨域配置已保存，立即生效",
+    "unsaved": "有未保存的改动",
+    "scope": "作用于 {prefixes}",
+    "adminTitle": "管理面来源（只读）",
+    "adminHint": "管理面 /api 用 Cookie 会话，允许 `*` 等于把控制台交给任何网页，所以只能在部署时用环境变量 WB_CORS_ORIGINS 配置（逗号分隔）。这里显示当前生效值。",
+    "adminEmpty": "未配置（同源部署，默认）。/api 只接受与面板同源的请求。"
   }
 }

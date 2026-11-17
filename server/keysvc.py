@@ -1,4 +1,5 @@
 """API 密钥的生成、校验与限额判定（网关与管理端共用）。"""
+
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +11,7 @@ import time
 from . import db
 from .iputil import ip_matches
 
-TOKEN_PREFIX = 'wbk_'
+TOKEN_PREFIX = "wbk_"
 
 
 class Rejection(str):
@@ -36,8 +37,13 @@ class Rejection(str):
     文本用，`str` 子类在这两种用法下行为不变。
     """
 
-    def __new__(cls, message: str, status: int = 403,
-                err_type: str = 'permission_error', code: str = 'forbidden'):
+    def __new__(
+        cls,
+        message: str,
+        status: int = 403,
+        err_type: str = "permission_error",
+        code: str = "forbidden",
+    ):
         self = super().__new__(cls, message)
         self.status = status
         self.err_type = err_type
@@ -51,11 +57,11 @@ def _hash(token: str) -> str:
 
 def _norm_realm(value: object) -> str:
     """归一化密钥的版本归属；'' = 不限制（存量密钥的形态，见 db._MIGRATIONS）。"""
-    v = str(value or '').strip().lower()
-    return v if v in ('cn', 'global') else ''
+    v = str(value or "").strip().lower()
+    return v if v in ("cn", "global") else ""
 
 
-PROFILES = ('cn-cli', 'cn-work', 'intl-cli', 'intl-work')
+PROFILES = ("cn-cli", "cn-work", "intl-cli", "intl-work")
 
 
 def _norm_profile(value: object) -> str:
@@ -66,8 +72,8 @@ def _norm_profile(value: object) -> str:
     （见 services/keyprofiles.realm_conflict）会挡住真正自相矛盾的组合 ——
     那才是会**静默失效**的那一类，格式错只是显示问题。
     """
-    v = str(value or '').strip().lower()
-    return v if v in PROFILES else ''
+    v = str(value or "").strip().lower()
+    return v if v in PROFILES else ""
 
 
 def _norm_upstream_id(value: object) -> int | None:
@@ -79,7 +85,7 @@ def _norm_upstream_id(value: object) -> int | None:
     真正「绑了一个不存在的上游」由路由层拦（见 routers/keys.py），
     那里能拿到准确的 400 文案。
     """
-    if value in (None, '', 0, '0'):
+    if value in (None, "", 0, "0"):
         return None
     try:
         uid = int(value)  # type: ignore[arg-type]
@@ -96,10 +102,10 @@ def _norm_credit_quota(value: object) -> float:
     负数的密钥悄悄放行成「已超限」（那会让线上调用突然全 429）。
     """
     try:
-        v = float(value if value not in (None, '') else 0)
+        v = float(value if value not in (None, "") else 0)
     except (TypeError, ValueError):
         return 0.0
-    if v != v or v in (float('inf'), float('-inf')):  # NaN / inf
+    if v != v or v in (float("inf"), float("-inf")):  # NaN / inf
         return 0.0
     return max(0.0, v)
 
@@ -113,8 +119,8 @@ def _bare_model(model: object) -> str:
 
     **不动 `global:`**：它决定路由到哪个账号池，两个版本的同名模型不是一回事。
     """
-    m = str(model or '').strip()
-    return m[3:] if m.lower().startswith('cn:') else m
+    m = str(model or "").strip()
+    return m[3:] if m.lower().startswith("cn:") else m
 
 
 def _norm_cidrs(items: object) -> list[str]:
@@ -178,28 +184,53 @@ def _json_list(raw: object) -> list[str]:
     return [str(x) for x in parsed if x]
 
 
+def _row_get(row, name: str):
+    try:
+        return row[name]
+    except (IndexError, KeyError):
+        return None
+
+
+def _daily_used(row) -> int:
+    """今天（本地日期，与 usage_daily 同口径）已用的 token；记账日不是今天即为 0。"""
+    if (_row_get(row, "daily_used_day") or "") != db.day_of():
+        return 0
+    return int(_row_get(row, "daily_used_tokens") or 0)
+
+
+def _norm_daily_quota(value: object) -> int:
+    try:
+        n = int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, n)
+
+
 def _parse(row) -> dict:
     return {
-        'id': row['id'],
-        'name': row['name'],
-        'prefix': row['prefix'],
-        'enabled': bool(row['enabled']),
-        'expires_at': row['expires_at'],
-        'max_ips': row['max_ips'],
-        'ip_allowlist': _json_list(row['ip_allowlist']),
-        'models': _json_list(row['models']),
-        'realm': _norm_realm(row['realm']),
+        "id": row["id"],
+        "name": row["name"],
+        "prefix": row["prefix"],
+        "enabled": bool(row["enabled"]),
+        "expires_at": row["expires_at"],
+        "max_ips": row["max_ips"],
+        "ip_allowlist": _json_list(row["ip_allowlist"]),
+        "models": _json_list(row["models"]),
+        "realm": _norm_realm(row["realm"]),
         # 产品 profile：'' = 不限（存量密钥）。必须 ⊆ 绑定上游 key 的 profiles。
-        'profile': _norm_profile(row['profile']),
+        "profile": _norm_profile(row["profile"]),
         # 绑定的上游接入点（多上游 / 分组隔离）。None = 默认上游 —— 见 upstreamsvc
         # 的模块注释：默认上游不是数据库里的某一行，所以这里保持 None 而不是补 0。
-        'upstream_id': _norm_upstream_id(row['upstream_id']),
-        'quota': row['quota'],
-        'used_tokens': row['used_tokens'],
-        'quota_credit': row['quota_credit'],
-        'used_credit': row['used_credit'],
-        'created_at': row['created_at'],
-        'last_used_at': row['last_used_at'],
+        "upstream_id": _norm_upstream_id(row["upstream_id"]),
+        "quota": row["quota"],
+        "used_tokens": row["used_tokens"],
+        "quota_credit": row["quota_credit"],
+        "used_credit": row["used_credit"],
+        # 每日 token 限额：0 = 不限。已用量只算今天（本地日期），记账日不是今天即为 0。
+        "daily_quota": int(_row_get(row, "daily_quota") or 0),
+        "daily_used_tokens": _daily_used(row),
+        "created_at": row["created_at"],
+        "last_used_at": row["last_used_at"],
     }
 
 
@@ -212,14 +243,14 @@ def list_keys() -> list[dict]:
     是最难查的一类问题），子查询天然只取一条。
     """
     rows = db.query(
-        'SELECT k.*, (SELECT s.packet_id FROM red_packet_shares s '
-        '             WHERE s.key_id = k.id LIMIT 1) AS packet_id '
-        'FROM api_keys k ORDER BY k.id DESC'
+        "SELECT k.*, (SELECT s.packet_id FROM red_packet_shares s "
+        "             WHERE s.key_id = k.id LIMIT 1) AS packet_id "
+        "FROM api_keys k ORDER BY k.id DESC"
     )
     out = []
     for r in rows:
         item = _parse(r)
-        item['packet_id'] = r['packet_id']      # None = 手工建的
+        item["packet_id"] = r["packet_id"]  # None = 手工建的
         out.append(item)
     return out
 
@@ -231,10 +262,11 @@ def create_key(
     ip_allowlist: list[str] | None = None,
     models: list[str] | None = None,
     quota: int = 0,
-    realm: str = '',
+    realm: str = "",
     quota_credit: float = 0,
     upstream_id: int | None = None,
-    profile: str = '',
+    profile: str = "",
+    daily_quota: int = 0,
     *,
     _conn: sqlite3.Connection | None = None,
 ) -> dict:
@@ -253,10 +285,12 @@ def create_key(
     改一处漏一处——本项目在 count_tokens 的鉴权上正是这么漂移出真漏洞的。
     """
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    sql = ('INSERT INTO api_keys(name, key_hash, key_plain, prefix, enabled, expires_at, '
-           'max_ips, ip_allowlist, models, realm, profile, quota, used_tokens, quota_credit, '
-           'used_credit, created_at, upstream_id) '
-           'VALUES(?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?)')
+    sql = (
+        "INSERT INTO api_keys(name, key_hash, key_plain, prefix, enabled, expires_at, "
+        "max_ips, ip_allowlist, models, realm, profile, quota, used_tokens, quota_credit, "
+        "used_credit, created_at, upstream_id, daily_quota) "
+        "VALUES(?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?)"
+    )
     args = (
         name,
         _hash(token),
@@ -272,15 +306,16 @@ def create_key(
         _norm_credit_quota(quota_credit),
         int(time.time()),
         _norm_upstream_id(upstream_id),
+        _norm_daily_quota(daily_quota),
     )
     if _conn is not None:
         key_id = int(_conn.execute(sql, args).lastrowid or 0)
-        row = _conn.execute('SELECT * FROM api_keys WHERE id = ?', (key_id,)).fetchone()
+        row = _conn.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,)).fetchone()
     else:
         key_id = db.execute(sql, args)
-        row = db.query_one('SELECT * FROM api_keys WHERE id = ?', (key_id,))
+        row = db.query_one("SELECT * FROM api_keys WHERE id = ?", (key_id,))
     out = _parse(row)
-    out['key'] = token  # 创建响应里直接给出，界面不必再调一次 reveal
+    out["key"] = token  # 创建响应里直接给出，界面不必再调一次 reveal
     return out
 
 
@@ -291,7 +326,7 @@ def get_key(key_id: int) -> dict | None:
     可能只提交其中一个），而 `update_key` 只返回写后的结果 —— 拿它做校验等于
     先写坏再回滚，那是另一类问题。
     """
-    row = db.query_one('SELECT * FROM api_keys WHERE id = ?', (key_id,))
+    row = db.query_one("SELECT * FROM api_keys WHERE id = ?", (key_id,))
     return _parse(row) if row else None
 
 
@@ -306,64 +341,77 @@ def reveal_key(key_id: int) -> dict | None:
     （见 db.py 那张表），所以即便 `key_plain` 是空的也能从那里取回 —— 否则
     「红包发的密钥取不回、手工建的能取回」会让人以为功能坏了。
     """
-    row = db.query_one('SELECT id, name, prefix, key_plain FROM api_keys WHERE id = ?',
-                       (key_id,))
+    row = db.query_one(
+        "SELECT id, name, prefix, key_plain FROM api_keys WHERE id = ?", (key_id,)
+    )
     if not row:
         return None
-    plain = str(row['key_plain'] or '')
+    plain = str(row["key_plain"] or "")
     if not plain:
-        share = db.query_one("SELECT token FROM red_packet_shares WHERE key_id = ? "
-                             "AND token <> '' LIMIT 1", (key_id,))
-        plain = str(share['token']) if share else ''
-    return {'id': row['id'], 'name': row['name'] or '', 'prefix': row['prefix'] or '',
-            'key': plain}
+        share = db.query_one(
+            "SELECT token FROM red_packet_shares WHERE key_id = ? "
+            "AND token <> '' LIMIT 1",
+            (key_id,),
+        )
+        plain = str(share["token"]) if share else ""
+    return {
+        "id": row["id"],
+        "name": row["name"] or "",
+        "prefix": row["prefix"] or "",
+        "key": plain,
+    }
 
 
 def update_key(key_id: int, patch: dict) -> dict | None:
-    row = db.query_one('SELECT * FROM api_keys WHERE id = ?', (key_id,))
+    row = db.query_one("SELECT * FROM api_keys WHERE id = ?", (key_id,))
     if not row:
         return None
     fields: dict[str, object] = {}
-    if 'name' in patch and patch['name']:
-        fields['name'] = str(patch['name'])
-    if 'enabled' in patch:
-        fields['enabled'] = 1 if patch['enabled'] else 0
-    if 'expires_at' in patch:
-        fields['expires_at'] = patch['expires_at']
-    if 'max_ips' in patch:
-        fields['max_ips'] = int(patch['max_ips'] or 0)
-    if 'ip_allowlist' in patch:
+    if "name" in patch and patch["name"]:
+        fields["name"] = str(patch["name"])
+    if "enabled" in patch:
+        fields["enabled"] = 1 if patch["enabled"] else 0
+    if "expires_at" in patch:
+        fields["expires_at"] = patch["expires_at"]
+    if "max_ips" in patch:
+        fields["max_ips"] = int(patch["max_ips"] or 0)
+    if "ip_allowlist" in patch:
         # 与创建同一条归一化路径：校验与存储必须是同一份数据（见 _norm_cidrs）
-        fields['ip_allowlist'] = json.dumps(_norm_cidrs(patch['ip_allowlist']))
-    if 'models' in patch:
-        fields['models'] = json.dumps(patch['models'] or [])
-    if 'realm' in patch:
+        fields["ip_allowlist"] = json.dumps(_norm_cidrs(patch["ip_allowlist"]))
+    if "models" in patch:
+        fields["models"] = json.dumps(patch["models"] or [])
+    if "realm" in patch:
         # 显式传 null/'' 是**允许**的：管理员可以把旧密钥改回「不限制」。
         # 所以这里不能用 `patch['realm'] or ...` 之类的真值判断。
-        fields['realm'] = _norm_realm(patch['realm'])
-    if 'profile' in patch:
+        fields["realm"] = _norm_realm(patch["realm"])
+    if "profile" in patch:
         # 显式传 null/'' 是**允许**的：管理员可以把密钥改回「不限」。
         # 与 realm 同口径，不能用真值判断（否则改不回不限）。
-        fields['profile'] = _norm_profile(patch['profile'])
-    if 'quota' in patch:
-        fields['quota'] = int(patch['quota'] or 0)
-    if 'quota_credit' in patch:
-        fields['quota_credit'] = _norm_credit_quota(patch['quota_credit'])
-    if 'upstream_id' in patch:
+        fields["profile"] = _norm_profile(patch["profile"])
+    if "quota" in patch:
+        fields["quota"] = int(patch["quota"] or 0)
+    if "quota_credit" in patch:
+        fields["quota_credit"] = _norm_credit_quota(patch["quota_credit"])
+    if "daily_quota" in patch:
+        fields["daily_quota"] = _norm_daily_quota(patch["daily_quota"])
+    if "upstream_id" in patch:
         # 显式传 null / 0 是**允许**的：管理员可以把密钥改回「默认上游」。
         # 与 realm 同口径，不能用真值判断（否则改不回默认上游）。
-        fields['upstream_id'] = _norm_upstream_id(patch['upstream_id'])
+        fields["upstream_id"] = _norm_upstream_id(patch["upstream_id"])
     if fields:
-        assignments = ', '.join(f'{k} = ?' for k in fields)
-        db.execute(f'UPDATE api_keys SET {assignments} WHERE id = ?', (*fields.values(), key_id))
-    return _parse(db.query_one('SELECT * FROM api_keys WHERE id = ?', (key_id,)))
+        assignments = ", ".join(f"{k} = ?" for k in fields)
+        db.execute(
+            f"UPDATE api_keys SET {assignments} WHERE id = ?",
+            (*fields.values(), key_id),
+        )
+    return _parse(db.query_one("SELECT * FROM api_keys WHERE id = ?", (key_id,)))
 
 
 def delete_key(key_id: int) -> bool:
-    if not db.query_one('SELECT id FROM api_keys WHERE id = ?', (key_id,)):
+    if not db.query_one("SELECT id FROM api_keys WHERE id = ?", (key_id,)):
         return False
-    db.execute('DELETE FROM api_keys WHERE id = ?', (key_id,))
-    db.execute('DELETE FROM api_key_ips WHERE key_id = ?', (key_id,))
+    db.execute("DELETE FROM api_keys WHERE id = ?", (key_id,))
+    db.execute("DELETE FROM api_key_ips WHERE key_id = ?", (key_id,))
     return True
 
 
@@ -378,9 +426,13 @@ def reset_usage(key_id: int) -> bool:
     重置过」）。若只想放开其中一项，正确做法是把对应的**额度**调大，而不是
     靠重置。
     """
-    if not db.query_one('SELECT id FROM api_keys WHERE id = ?', (key_id,)):
+    if not db.query_one("SELECT id FROM api_keys WHERE id = ?", (key_id,)):
         return False
-    db.execute('UPDATE api_keys SET used_tokens = 0, used_credit = 0 WHERE id = ?', (key_id,))
+    db.execute(
+        "UPDATE api_keys SET used_tokens = 0, used_credit = 0, "
+        "daily_used_tokens = 0 WHERE id = ?",
+        (key_id,),
+    )
     return True
 
 
@@ -388,10 +440,10 @@ def resolve(token: str) -> dict | None:
     """按前缀定位后比对哈希，避免全表扫描。"""
     if not token or not token.startswith(TOKEN_PREFIX):
         return None
-    rows = db.query('SELECT * FROM api_keys WHERE prefix = ?', (token[:12],))
+    rows = db.query("SELECT * FROM api_keys WHERE prefix = ?", (token[:12],))
     digest = _hash(token)
     for row in rows:
-        if secrets.compare_digest(row['key_hash'], digest):
+        if secrets.compare_digest(row["key_hash"], digest):
             return _parse(row)
     return None
 
@@ -405,7 +457,7 @@ def model_allowed(key: dict, model: object) -> bool:
 
     白名单为空 = 不限制，一律放行。
     """
-    allow = key.get('models') or []
+    allow = key.get("models") or []
     if not allow:
         return True
     if not isinstance(model, str) or not model.strip():
@@ -422,12 +474,13 @@ def model_allowed(key: dict, model: object) -> bool:
     # （另一版本根本进不来），两边都按裸名比。否则会出现一种死锁（issue #255）：
     # 国际版密钥的白名单写裸名 `deepseek-v4.1-flash`，客户端按界面提示加
     # `global:` 前缀调用，反而被白名单拒掉；不加前缀又被版本校验拒掉。
-    want = _norm_realm(key.get('realm'))
+    want = _norm_realm(key.get("realm"))
     if want:
         # 版本已被密钥锁死：前缀不再承担路由信息（另一版本根本进不来），
         # 两边都按裸名比（issue #255 的死锁）。
-        return (_strip_realm_prefix(str(model))
-                in {_strip_realm_prefix(str(x)) for x in allow})
+        return _strip_realm_prefix(str(model)) in {
+            _strip_realm_prefix(str(x)) for x in allow
+        }
 
     # 未锁定版本：**显式前缀只匹配同版本，裸名视为「不限版本」**。
     #
@@ -438,7 +491,7 @@ def model_allowed(key: dict, model: object) -> bool:
     # 裸名没有携带版本信息，把它解释成「这个模型的任意版本」才是用户的意图；
     # 想只放行某一版，写 `cn:` / `global:` 前缀即可（编辑器现在也会带前缀）。
     req_realm, req_bare = _split_realm(model)
-    req_realm = req_realm or 'cn'  # 裸名默认国内版，与上游路由口径一致
+    req_realm = req_realm or "cn"  # 裸名默认国内版，与上游路由口径一致
     for entry in allow:
         entry_realm, entry_bare = _split_realm(entry)
         if entry_bare != req_bare:
@@ -454,12 +507,12 @@ def _split_realm(model: object) -> tuple[str, str]:
     与 `_bare_model` 的区别：这里把两种前缀都拆出来，供白名单**按版本比对**；
     `_bare_model` 只去 `cn:`，保留 `global:` 参与字面比对。
     """
-    m = str(model or '').strip()
+    m = str(model or "").strip()
     low = m.lower()
-    for pref in ('cn:', 'global:'):
+    for pref in ("cn:", "global:"):
         if low.startswith(pref):
-            return pref[:-1], m[len(pref):]
-    return '', m
+            return pref[:-1], m[len(pref) :]
+    return "", m
 
 
 def _strip_realm_prefix(name: str) -> str:
@@ -478,14 +531,15 @@ def _strip_realm_prefix(name: str) -> str:
     永远不相等，把**正确**的名字报成"找不到"（实测踩到：假警报）。
     """
     low = name.lower()
-    for pref in ('cn:', 'global:'):
+    for pref in ("cn:", "global:"):
         if low.startswith(pref):
-            return name[len(pref):]
+            return name[len(pref) :]
     return name
 
 
-def unknown_whitelist_entries(models: list[str], known_by_realm: dict,
-                             aliases: list[str] | set[str] = ()) -> list[str]:
+def unknown_whitelist_entries(
+    models: list[str], known_by_realm: dict, aliases: list[str] | set[str] = ()
+) -> list[str]:
     """白名单里**匹配不到任何已知模型**的条目（多半是拼错了）。
 
     为什么需要（issue #46 的可选做法 2）：白名单是自由文本框，填错了不会报错，
@@ -524,10 +578,10 @@ def unknown_whitelist_entries(models: list[str], known_by_realm: dict,
         # 先按**请求名**判别名：别名匹配发生在鉴权之后，用的是客户端发来的原样名字
         if entry in alias_bare or _strip_realm_prefix(entry) in alias_bare:
             continue
-        realm = 'global' if entry.lower().startswith('global:') else 'cn'
+        realm = "global" if entry.lower().startswith("global:") else "cn"
         known = known_by_realm.get(realm)
         if known is None:
-            continue            # 该版本清单不可用 → 不判（宁可这次不提示）
+            continue  # 该版本清单不可用 → 不判（宁可这次不提示）
         # 两边都去前缀：目录是裸名，白名单可能带前缀
         if _strip_realm_prefix(entry) in {_strip_realm_prefix(str(x)) for x in known}:
             continue
@@ -551,20 +605,27 @@ def validate_ip_only(key: dict, ip: str) -> str | None:
     语义与 `validate` 里的对应分支**逐字一致**（400 `ip_not_allowed` /
     400 `too_many_ips`）：同一个拒绝原因在两处出现时，状态码与文案不能漂移。
     """
-    allow = key['ip_allowlist']
+    allow = key["ip_allowlist"]
     if allow and not any(ip_matches(ip, c) for c in allow):
         # 观感上像认证失败，但它不是「密钥错」而是「来源不对」，客户端原样显示
         # 才能让用户知道要加白名单，故用 400 让报文得以透出。
-        return Rejection(f'来源 IP {ip} 不在密钥白名单内', 400,
-                         'invalid_request_error', 'ip_not_allowed')
+        return Rejection(
+            f"来源 IP {ip} 不在密钥白名单内",
+            400,
+            "invalid_request_error",
+            "ip_not_allowed",
+        )
 
-    if key['max_ips']:
-        known = db.query('SELECT ip FROM api_key_ips WHERE key_id = ?', (key['id'],))
-        ips = {r['ip'] for r in known}
-        if ip not in ips and len(ips) >= key['max_ips']:
+    if key["max_ips"]:
+        known = db.query("SELECT ip FROM api_key_ips WHERE key_id = ?", (key["id"],))
+        ips = {r["ip"] for r in known}
+        if ip not in ips and len(ips) >= key["max_ips"]:
             return Rejection(
-                f'密钥已绑定 {len(ips)} 个 IP，超出上限 {key["max_ips"]}', 400,
-                'invalid_request_error', 'too_many_ips')
+                f"密钥已绑定 {len(ips)} 个 IP，超出上限 {key['max_ips']}",
+                400,
+                "invalid_request_error",
+                "too_many_ips",
+            )
     return None
 
 
@@ -574,21 +635,34 @@ def _validate_state(key: dict) -> str | None:
     billing（Todo 17）与 tools（Todo 28）都要先过这一层；billing 要跳过它，
     tools 要在它之上再加 IP 关。抽出来是为了让两处判定逐字一致。
     """
-    if not key['enabled']:
-        return Rejection('密钥已停用', 403, 'permission_error', 'key_disabled')
-    if key['expires_at'] and key['expires_at'] < time.time():
-        return Rejection('密钥已过期', 403, 'permission_error', 'key_expired')
-    if key['quota'] and key['used_tokens'] >= key['quota']:
+    if not key["enabled"]:
+        return Rejection("密钥已停用", 403, "permission_error", "key_disabled")
+    if key["expires_at"] and key["expires_at"] < time.time():
+        return Rejection("密钥已过期", 403, "permission_error", "key_expired")
+    if key["quota"] and key["used_tokens"] >= key["quota"]:
         # 配额用尽与认证无关，用 429 才对（403 会被客户端读成「密钥无效」：
         # 用户于是去查密钥、而不是去调额度，方向就被带偏了）。
-        return Rejection('密钥配额已用尽', 429, 'insufficient_quota', 'quota_exhausted')
+        return Rejection("密钥配额已用尽", 429, "insufficient_quota", "quota_exhausted")
+    # 每日 token 限额：与总额度各自独立；按本地日期计，次日 0 点自动恢复。
+    daily_quota = int(key.get("daily_quota") or 0)
+    daily_used = int(key.get("daily_used_tokens") or 0)
+    if daily_quota and daily_used >= daily_quota:
+        return Rejection(
+            f"密钥今日 token 额度已用尽（已用 {daily_used} / 上限 {daily_quota}），次日 0 点恢复",
+            429,
+            "insufficient_quota",
+            "daily_quota_exhausted",
+        )
     # 积分额度（issue #27）：与 token 额度**各自独立**，任一超限即拦。
     # 文案里带上具体数字：这个额度是按真实扣费算的，用户需要知道「超了多少、
     # 该充多少」，只说「已用尽」会让他去翻日志。
-    if key['quota_credit'] and key['used_credit'] >= key['quota_credit']:
+    if key["quota_credit"] and key["used_credit"] >= key["quota_credit"]:
         return Rejection(
-            f'密钥积分额度已用尽（已用 {key["used_credit"]:g} / 上限 {key["quota_credit"]:g}）',
-            429, 'insufficient_quota', 'credit_quota_exhausted')
+            f"密钥积分额度已用尽（已用 {key['used_credit']:g} / 上限 {key['quota_credit']:g}）",
+            429,
+            "insufficient_quota",
+            "credit_quota_exhausted",
+        )
     return None
 
 
@@ -606,9 +680,14 @@ def validate_tools(key: dict, ip: str) -> str | None:
     return validate_ip_only(key, ip)
 
 
-def validate(key: dict, ip: str, model: str | None,
-             *, is_model_list: bool = False,
-             mapped_model: str | None = None) -> str | None:
+def validate(
+    key: dict,
+    ip: str,
+    model: str | None,
+    *,
+    is_model_list: bool = False,
+    mapped_model: str | None = None,
+) -> str | None:
     """返回 None 表示放行，否则返回拒绝原因（`Rejection`，自带状态码）。
 
     is_model_list：请求是 `/v1/models`（模型发现，不带 model）。版本归属在这种
@@ -644,41 +723,59 @@ def validate(key: dict, ip: str, model: str | None,
     # 而「实际要用的名字」是**映射之后**的：请求名可能是个别名，上游看不懂它，
     # 真正路由的是映射目标（issue #47）。所以这里用 mapped_model —— 否则配了
     # 「别名 → 带前缀的真名」的密钥永远被判成错版本。
-    effective = (mapped_model or model)
-    want = _norm_realm(key.get('realm'))
+    effective = mapped_model or model
+    want = _norm_realm(key.get("realm"))
     if want and not is_model_list:
         if not isinstance(effective, str) or not effective.strip():
             return Rejection(
-                f'该密钥限定了{"国际版" if want == "global" else "国内版"}模型，请求必须指定 model',
-                400, 'invalid_request_error', 'realm_mismatch')
-        got = 'global' if effective.strip().lower().startswith('global:') else 'cn'
+                f"该密钥限定了{'国际版' if want == 'global' else '国内版'}模型，请求必须指定 model",
+                400,
+                "invalid_request_error",
+                "realm_mismatch",
+            )
+        got = "global" if effective.strip().lower().startswith("global:") else "cn"
         if got != want:
-            label = {'cn': '国内版', 'global': '国际版'}[want]
-            other = '国际版' if want == 'cn' else '国内版'
+            label = {"cn": "国内版", "global": "国际版"}[want]
+            other = "国际版" if want == "cn" else "国内版"
             # 配了映射时，正确的做法是改映射或改密钥的版本，不是给请求名加前缀
             # （那个名字客户端根本不发到上游）——所以提示分两种。
             if mapped_model and mapped_model != model:
-                hint = f'{model} 按「模型映射」指向 {mapped_model}'
+                hint = f"{model} 按「模型映射」指向 {mapped_model}"
             else:
-                hint = '模型名需带 global: 前缀' if want == 'global' else '请去掉 global: 前缀'
+                hint = (
+                    "模型名需带 global: 前缀"
+                    if want == "global"
+                    else "请去掉 global: 前缀"
+                )
             return Rejection(
-                f'该密钥仅限{label}模型，当前请求是{other}模型（{hint}）',
-                400, 'invalid_request_error', 'realm_mismatch')
+                f"该密钥仅限{label}模型，当前请求是{other}模型（{hint}）",
+                400,
+                "invalid_request_error",
+                "realm_mismatch",
+            )
 
     # 模型白名单：**不能因为 model 缺失就跳过检查**。
     # 原写法 `if key['models'] and model and model not in ...` 在 body 不带 model
     # （或传空串/非字符串）时整段跳过，于是限定单模型的密钥可用「不带 model」的
     # 请求走上游默认模型——白名单形同虚设。请求侧已在网关把缺失/非法的 model
     # 拦成 400；这里再兜一层，任何非字符串或空值一律拒绝。
-    if key['models'] and not is_model_list:
+    if key["models"] and not is_model_list:
         if not isinstance(model, str) or not model.strip():
-            return Rejection('请求未指定 model，而该密钥启用了模型白名单', 400,
-                             'invalid_request_error', 'model_not_allowed')
+            return Rejection(
+                "请求未指定 model，而该密钥启用了模型白名单",
+                400,
+                "invalid_request_error",
+                "model_not_allowed",
+            )
         # 判据见 `model_allowed`：与 `/v1/models` 的裁剪共用同一份，
         # 避免「列表里有、调用被拒」那种漂移（issue #46）。
         if not model_allowed(key, model):
-            return Rejection(f'模型 {model} 不在密钥白名单内', 400,
-                             'invalid_request_error', 'model_not_allowed')
+            return Rejection(
+                f"模型 {model} 不在密钥白名单内",
+                400,
+                "invalid_request_error",
+                "model_not_allowed",
+            )
     return None
 
 
@@ -690,12 +787,31 @@ def touch(key: dict, ip: str, tokens: int = 0, credit: float | None = None) -> N
     与 request_logs.credit、usage_daily.credit 的口径一致。
     """
     db.execute(
-        'INSERT OR IGNORE INTO api_key_ips(key_id, ip, first_seen) VALUES(?, ?, ?)',
-        (key['id'], ip, int(time.time())),
+        "INSERT OR IGNORE INTO api_key_ips(key_id, ip, first_seen) VALUES(?, ?, ?)",
+        (key["id"], ip, int(time.time())),
     )
-    db.execute('UPDATE api_keys SET last_used_at = ? WHERE id = ?', (int(time.time()), key['id']))
+    db.execute(
+        "UPDATE api_keys SET last_used_at = ? WHERE id = ?",
+        (int(time.time()), key["id"]),
+    )
     if tokens:
-        db.execute('UPDATE api_keys SET used_tokens = used_tokens + ? WHERE id = ?', (tokens, key['id']))
+        db.execute(
+            "UPDATE api_keys SET used_tokens = used_tokens + ? WHERE id = ?",
+            (tokens, key["id"]),
+        )
+        # 每日已用：记账日是今天就累加，否则从本次开始重新计（跨天自动归零）。
+        # 单条 UPDATE 完成判断与累加，并发请求不会互相覆盖。
+        today = db.day_of()
+        db.execute(
+            "UPDATE api_keys SET "
+            "  daily_used_tokens = CASE WHEN daily_used_day = ? "
+            "    THEN daily_used_tokens + ? ELSE ? END, "
+            "  daily_used_day = ? "
+            "WHERE id = ?",
+            (today, tokens, tokens, today, key["id"]),
+        )
     if credit:
-        db.execute('UPDATE api_keys SET used_credit = used_credit + ? WHERE id = ?',
-                   (float(credit), key['id']))
+        db.execute(
+            "UPDATE api_keys SET used_credit = used_credit + ? WHERE id = ?",
+            (float(credit), key["id"]),
+        )

@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import {useCallback, useEffect, useRef, useState} from 'react';
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Settings as SettingsIcon,
   RefreshCw,
@@ -24,18 +24,18 @@ import {
   Radar,
   Eye,
   Brain,
-} from 'lucide-react';
-import {usePathname} from 'next/navigation';
-import {notify} from '@/lib/toast';
-import {getExpiryDailyGroup, setExpiryDailyGroup} from '@/lib/display-prefs';
-import {useI18n} from '@/lib/i18n/provider';
-import {t as tGlobal, tp as tpGlobal} from '@/lib/i18n';
-import {RichText} from '@/lib/i18n/rich-text';
-import {settingsApi, upstreamApi, errText} from '@/lib/api';
-import {useAsyncAll} from '@/lib/use-async-data';
-import {UpstreamEndpoints} from '@/components/settings/UpstreamEndpoints';
-import {IdentityPanel} from '@/components/settings/IdentityPanel';
-import {scheduleDelayError} from '@/lib/schedule-validation';
+} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { notify } from "@/lib/toast";
+import { getExpiryDailyGroup, setExpiryDailyGroup } from "@/lib/display-prefs";
+import { useI18n } from "@/lib/i18n/provider";
+import { t as tGlobal, tp as tpGlobal } from "@/lib/i18n";
+import { RichText } from "@/lib/i18n/rich-text";
+import { settingsApi, upstreamApi, errText } from "@/lib/api";
+import { useAsyncAll } from "@/lib/use-async-data";
+import { UpstreamEndpoints } from "@/components/settings/UpstreamEndpoints";
+import { IdentityPanel } from "@/components/settings/IdentityPanel";
+import { scheduleDelayError } from "@/lib/schedule-validation";
 import {
   DEFAULT_SETTINGS_TAB,
   SETTINGS_TABS,
@@ -43,45 +43,54 @@ import {
   settingsTabFromPath,
   settingsTabHref,
   type SettingsTab,
-} from '@/lib/settings-tabs';
-import type {ModelInfo, ModelSource, UpstreamConfig, UserItem} from '@/lib/types';
-import {PageHeader} from '@/components/common/layout/PageHeader';
-import {SectionTabs, type SectionTabItem} from '@/components/common/layout/SectionTabs';
-import {EmptyState} from '@/components/common/layout/EmptyState';
-import {LoadError} from '@/components/common/states/LoadError';
-import {SkeletonBar} from '@/components/common/states/SkeletonBar';
-import {ConfirmDialog} from '@/components/common/layout/ConfirmDialog';
-import {ResetPasswordDialog} from '@/components/common/settings/ResetPasswordDialog';
-import {useAuth} from '@/lib/auth-context';
-import {UpdatePanel} from '@/components/common/settings/UpdatePanel';
-import {PgSyncPanel} from '@/components/common/settings/PgSyncPanel';
-import {RetentionPanel} from '@/components/common/settings/RetentionPanel';
-import {ProxyPanel} from '@/components/common/settings/ProxyPanel';
-import {TokensPanel} from '@/components/common/settings/TokensPanel';
-import {ChangelogPanel} from '@/components/common/settings/ChangelogPanel';
-import {WatchdogPanel} from '@/components/common/settings/WatchdogPanel';
-import {PricingPanel} from '@/components/common/settings/PricingPanel';
-import {UpstreamReloadNotice} from '@/components/common/settings/UpstreamReloadNotice';
-import {ModelRoutesPanel} from '@/components/common/settings/ModelRoutesPanel';
-import {ResponsesPanel} from '@/components/common/settings/ResponsesPanel';
-import {ToolsPanel} from '@/components/common/settings/ToolsPanel';
-import {CopyButton} from '@/components/ui/copy-button';
-import {Button} from '@/components/ui/button';
-import {Badge} from '@/components/ui/badge';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {Switch} from '@/components/ui/switch';
-import {Textarea} from '@/components/ui/textarea';
+} from "@/lib/settings-tabs";
+import type {
+  ModelInfo,
+  ModelSource,
+  UpstreamConfig,
+  UserItem,
+} from "@/lib/types";
+import { PageHeader } from "@/components/common/layout/PageHeader";
+import {
+  SectionTabs,
+  type SectionTabItem,
+} from "@/components/common/layout/SectionTabs";
+import { EmptyState } from "@/components/common/layout/EmptyState";
+import { LoadError } from "@/components/common/states/LoadError";
+import { SkeletonBar } from "@/components/common/states/SkeletonBar";
+import { ConfirmDialog } from "@/components/common/layout/ConfirmDialog";
+import { ResetPasswordDialog } from "@/components/common/settings/ResetPasswordDialog";
+import { useAuth } from "@/lib/auth-context";
+import { UpdatePanel } from "@/components/common/settings/UpdatePanel";
+import { PgSyncPanel } from "@/components/common/settings/PgSyncPanel";
+import { RetentionPanel } from "@/components/common/settings/RetentionPanel";
+import { GatewayCorsPanel } from "@/components/common/settings/GatewayCorsPanel";
+import { ProxyPanel } from "@/components/common/settings/ProxyPanel";
+import { TokensPanel } from "@/components/common/settings/TokensPanel";
+import { ChangelogPanel } from "@/components/common/settings/ChangelogPanel";
+import { WatchdogPanel } from "@/components/common/settings/WatchdogPanel";
+import { PricingPanel } from "@/components/common/settings/PricingPanel";
+import { UpstreamReloadNotice } from "@/components/common/settings/UpstreamReloadNotice";
+import { ModelRoutesPanel } from "@/components/common/settings/ModelRoutesPanel";
+import { ResponsesPanel } from "@/components/common/settings/ResponsesPanel";
+import { ToolsPanel } from "@/components/common/settings/ToolsPanel";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 // 只留 Tabs / TabsContent：导航那一行改成了 SectionTabs（每项是一条真实路由），
 // 不再用 TabsList / TabsTrigger —— 它们是「同一页内的按钮」，地址栏不会跟着变。
-import {Tabs, TabsContent} from '@/components/ui/tabs';
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -89,7 +98,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 /* ─────────────────────────────────────────────────────────
  * 可视化配置字段定义
@@ -99,7 +108,7 @@ import {
 
 interface BoolField {
   key: string;
-  kind: 'bool';
+  kind: "bool";
   label: string;
   desc: string;
   def: boolean;
@@ -107,7 +116,7 @@ interface BoolField {
 
 interface NumField {
   key: string;
-  kind: 'num';
+  kind: "num";
   label: string;
   desc: string;
   unit?: string;
@@ -121,7 +130,7 @@ interface NumField {
 interface HoursField {
   key: string;
   /** 时刻数组：上游是 []int，如 [9, 21] 表示每天 9 点与 21 点执行 */
-  kind: 'hours';
+  kind: "hours";
   label: string;
   desc: string;
   def: number[];
@@ -130,7 +139,7 @@ interface HoursField {
 interface DurationField {
   key: string;
   /** 时长字符串：上游接受 30s / 10m / 2h 等 */
-  kind: 'duration';
+  kind: "duration";
   label: string;
   desc: string;
   def: string;
@@ -156,19 +165,19 @@ interface DurationField {
 interface SelectField {
   key: string;
   /** 枚举字符串：上游只接受给定取值 */
-  kind: 'select';
+  kind: "select";
   label: string;
   desc: string;
   /** 危险项：填错会导致上游启动失败，界面上给显式警示 */
   caution?: string;
-  options: {value: string; label: string}[];
+  options: { value: string; label: string }[];
   def: string;
 }
 
 interface TextField {
   key: string;
   /** 自由文本（文件路径之类），不做格式假设，仅禁止换行/控制字符 */
-  kind: 'text';
+  kind: "text";
   label: string;
   desc: string;
   caution?: string;
@@ -179,7 +188,7 @@ interface TextField {
 interface ListField {
   key: string;
   /** 字符串数组（上游 []string）：表单里用逗号分隔文本承载，保存时解析回数组 */
-  kind: 'list';
+  kind: "list";
   label: string;
   desc: string;
   placeholder?: string;
@@ -189,7 +198,7 @@ interface ListField {
 interface MapField {
   key: string;
   /** 字符串映射（上游 map[string]string）：表单里用每行 key=value 承载 */
-  kind: 'map';
+  kind: "map";
   label: string;
   desc: string;
   placeholder?: string;
@@ -216,10 +225,10 @@ const DURATION_RE = /^\d+\s*(s|m|h)$/i;
  * 其余字段仍要求严格的「数字+单位」。
  */
 function durationOk(f: DurationField, raw: unknown): boolean {
-  const text = String(raw ?? '').trim();
-  if (f.offWhenZero && (text === '' || text === '0')) return true;
+  const text = String(raw ?? "").trim();
+  if (f.offWhenZero && (text === "" || text === "0")) return true;
   // allowEmpty 只额外放行空串：`0` 仍走 DURATION_RE → 判非法（上游对它是报错）。
-  if (f.allowEmpty && text === '') return true;
+  if (f.allowEmpty && text === "") return true;
   return DURATION_RE.test(text);
 }
 
@@ -227,200 +236,209 @@ function durationOk(f: DurationField, raw: unknown): boolean {
 function hoursToText(v: unknown): string {
   if (Array.isArray(v)) {
     return v
-      .filter((x): x is number => typeof x === 'number')
+      .filter((x): x is number => typeof x === "number")
       .sort((a, b) => a - b)
-      .join(', ');
+      .join(", ");
   }
-  return '';
+  return "";
 }
 
 /** 解析用户输入的时刻列表：返回 {ok, hours?, error?} */
-function parseHours(text: string): {ok: boolean; hours: number[]; error?: string} {
+function parseHours(text: string): {
+  ok: boolean;
+  hours: number[];
+  error?: string;
+} {
   const parts = text.split(/[,，\s]+/).filter(Boolean);
-  if (!parts.length) return {ok: false, hours: [], error: tGlobal('settings.errNeedOneHour')};
+  if (!parts.length)
+    return { ok: false, hours: [], error: tGlobal("settings.errNeedOneHour") };
   const out: number[] = [];
   for (const p of parts) {
     const n = Number(p);
     if (!Number.isInteger(n) || n < 0 || n > 23) {
-      return {ok: false, hours: [], error: tGlobal('settings.errHourRange', {v: p})};
+      return {
+        ok: false,
+        hours: [],
+        error: tGlobal("settings.errHourRange", { v: p }),
+      };
     }
     if (!out.includes(n)) out.push(n);
   }
-  return {ok: true, hours: out.sort((a, b) => a - b)};
+  return { ok: true, hours: out.sort((a, b) => a - b) };
 }
 
 const SCHEDULE_FIELDS: Field[] = [
   {
-    key: 'account_delay_min_seconds',
-    kind: 'num',
-    label: '账号最短间隔',
-    desc: '自动任务逐个处理账号，完成一个后再随机等待；建议最短 30 秒、最长 120 秒',
-    unit: '秒',
+    key: "account_delay_min_seconds",
+    kind: "num",
+    label: "账号最短间隔",
+    desc: "自动任务逐个处理账号，完成一个后再随机等待；建议最短 30 秒、最长 120 秒",
+    unit: "秒",
     min: 0,
     max: 600,
     def: 0,
   },
   {
-    key: 'account_delay_max_seconds',
-    kind: 'num',
-    label: '账号最长间隔',
-    desc: '适用于上游自动任务、管理端每日计划和令牌续期；两项填 0 保持原行为，手动执行不受影响',
-    unit: '秒',
+    key: "account_delay_max_seconds",
+    kind: "num",
+    label: "账号最长间隔",
+    desc: "适用于上游自动任务、管理端每日计划和令牌续期；两项填 0 保持原行为，手动执行不受影响",
+    unit: "秒",
     min: 0,
     max: 600,
     def: 0,
   },
   {
-    key: 'random_delay_minutes',
-    kind: 'num',
-    label: '每日任务随机延迟',
-    desc: '上游每天各类任务在原定整点后随机延迟 0～N 分钟；0 表示整点执行。同一天重启沿用原时刻，不改变管理端每日计划',
-    unit: '分钟',
+    key: "random_delay_minutes",
+    kind: "num",
+    label: "每日任务随机延迟",
+    desc: "上游每天各类任务在原定整点后随机延迟 0～N 分钟；0 表示整点执行。同一天重启沿用原时刻，不改变管理端每日计划",
+    unit: "分钟",
     min: 0,
     max: 60,
     def: 0,
   },
   {
-    key: 'checkin_enabled',
-    kind: 'bool',
-    label: '自动签到',
-    desc: '每天自动领取免费额度；签到时的余额查询还能解冻被冷却的账号',
+    key: "checkin_enabled",
+    kind: "bool",
+    label: "自动签到",
+    desc: "每天自动领取免费额度；签到时的余额查询还能解冻被冷却的账号",
     def: true,
   },
   {
-    key: 'checkin_hours',
-    kind: 'hours',
-    label: '签到时刻',
-    desc: '在哪些整点执行签到（0-23，可多个）。签到时同时刷新余额并解冻冷却账号',
+    key: "checkin_hours",
+    kind: "hours",
+    label: "签到时刻",
+    desc: "在哪些整点执行签到（0-23，可多个）。签到时同时刷新余额并解冻冷却账号",
     def: [9, 21],
   },
   {
-    key: 'checkin_mode',
-    kind: 'select',
-    label: '签到模式',
-    desc: 'legacy = 按上面的签到时刻固定执行；random = 每号在 08:00–09:30 内随机首次签到，失败仅在 09:30–10:00 重试一次',
+    key: "checkin_mode",
+    kind: "select",
+    label: "签到模式",
+    desc: "legacy = 按上面的签到时刻固定执行；random = 每号在 08:00–09:30 内随机首次签到，失败仅在 09:30–10:00 重试一次",
     options: [
-      {value: 'legacy', label: '固定时刻（legacy）'},
-      {value: 'random', label: '随机窗口（random）'},
+      { value: "legacy", label: "固定时刻（legacy）" },
+      { value: "random", label: "随机窗口（random）" },
     ],
-    def: 'legacy',
+    def: "legacy",
   },
   {
-    key: 'checkin_window_start',
-    kind: 'text',
-    label: '随机签到开始',
-    desc: 'random 模式首次签到的窗口起点（HH:MM，CST）',
-    placeholder: '08:00',
-    def: '08:00',
+    key: "checkin_window_start",
+    kind: "text",
+    label: "随机签到开始",
+    desc: "random 模式首次签到的窗口起点（HH:MM，CST）",
+    placeholder: "08:00",
+    def: "08:00",
   },
   {
-    key: 'checkin_window_end',
-    kind: 'text',
-    label: '随机签到结束',
-    desc: 'random 模式首次签到的窗口终点（HH:MM，CST）',
-    placeholder: '09:30',
-    def: '09:30',
+    key: "checkin_window_end",
+    kind: "text",
+    label: "随机签到结束",
+    desc: "random 模式首次签到的窗口终点（HH:MM，CST）",
+    placeholder: "09:30",
+    def: "09:30",
   },
   {
-    key: 'checkin_retry_start',
-    kind: 'text',
-    label: '随机重试开始',
-    desc: '首次失败后的重试窗口起点（HH:MM，CST）',
-    placeholder: '09:30',
-    def: '09:30',
+    key: "checkin_retry_start",
+    kind: "text",
+    label: "随机重试开始",
+    desc: "首次失败后的重试窗口起点（HH:MM，CST）",
+    placeholder: "09:30",
+    def: "09:30",
   },
   {
-    key: 'checkin_retry_end',
-    kind: 'text',
-    label: '随机重试结束',
-    desc: '首次失败后的重试窗口终点（HH:MM，CST）；超过后当日不再重试',
-    placeholder: '10:00',
-    def: '10:00',
+    key: "checkin_retry_end",
+    kind: "text",
+    label: "随机重试结束",
+    desc: "首次失败后的重试窗口终点（HH:MM，CST）；超过后当日不再重试",
+    placeholder: "10:00",
+    def: "10:00",
   },
   {
-    key: 'checkin_state_file',
-    kind: 'text',
-    label: '签到计划文件',
-    desc: 'random 模式计划落盘路径；留空 = 与 state 文件同目录的 checkin-plan.json',
-    placeholder: 'data/checkin-plan.json',
-    def: '',
+    key: "checkin_state_file",
+    kind: "text",
+    label: "签到计划文件",
+    desc: "random 模式计划落盘路径；留空 = 与 state 文件同目录的 checkin-plan.json",
+    placeholder: "data/checkin-plan.json",
+    def: "",
   },
   {
-    key: 'travel_enabled',
-    kind: 'bool',
-    label: '猫猫旅行',
-    desc: '自动推进「猫猫旅行」：领养 / 派出 / 领取到站奖励，可获得积分',
+    key: "travel_enabled",
+    kind: "bool",
+    label: "猫猫旅行",
+    desc: "自动推进「猫猫旅行」：领养 / 派出 / 领取到站奖励，可获得积分",
     def: true,
   },
   {
-    key: 'travel_hours',
-    kind: 'hours',
-    label: '旅行时刻',
-    desc: '在哪些整点推进旅行（0-23，可多个）。默认两趟闭环：早上领奖并派出，晚上领当日奖励',
+    key: "travel_hours",
+    kind: "hours",
+    label: "旅行时刻",
+    desc: "在哪些整点推进旅行（0-23，可多个）。默认两趟闭环：早上领奖并派出，晚上领当日奖励",
     def: [9, 21],
   },
   {
-    key: 'activity_enabled',
-    kind: 'bool',
-    label: '活跃上报',
-    desc: '每日上报一次对话活跃，点亮连续登录并解锁领养前置任务（领猫需要）',
+    key: "activity_enabled",
+    kind: "bool",
+    label: "活跃上报",
+    desc: "每日上报一次对话活跃，点亮连续登录并解锁领养前置任务（领猫需要）",
     def: true,
   },
   {
-    key: 'activity_hours',
-    kind: 'hours',
-    label: '上报时刻',
-    desc: '在哪些整点上报（0-23，可多个）。每号每天一次即可，重复上报无额外收益',
+    key: "activity_hours",
+    kind: "hours",
+    label: "上报时刻",
+    desc: "在哪些整点上报（0-23，可多个）。每号每天一次即可，重复上报无额外收益",
     def: [10],
   },
   {
-    key: 'keepalive_enabled',
-    kind: 'bool',
-    label: '自动保活',
-    desc: '定期刷新登录令牌，避免账号因长期闲置掉线',
+    key: "keepalive_enabled",
+    kind: "bool",
+    label: "自动保活",
+    desc: "定期刷新登录令牌，避免账号因长期闲置掉线",
     def: true,
   },
   {
-    key: 'keepalive_hours',
-    kind: 'hours',
-    label: '保活时刻',
-    desc: '在哪些整点刷新令牌（0-23，可多个）',
+    key: "keepalive_hours",
+    kind: "hours",
+    label: "保活时刻",
+    desc: "在哪些整点刷新令牌（0-23，可多个）",
     def: [22],
   },
   {
-    key: 'school_enabled',
-    kind: 'bool',
-    label: '开学季任务',
-    desc: '自动完成开学季任务中心的活动并抽空抽奖余额（仅国内版；国际版由脚本内部跳过）',
+    key: "school_enabled",
+    kind: "bool",
+    label: "开学季任务",
+    desc: "自动完成开学季任务中心的活动并抽空抽奖余额（仅国内版；国际版由脚本内部跳过）",
     def: true,
   },
   {
-    key: 'school_hours',
-    kind: 'hours',
-    label: '开学季时刻',
-    desc: '在哪些整点执行开学季任务（0-23，可多个）。活动未开启时会自动跳过，不算失败',
+    key: "school_hours",
+    kind: "hours",
+    label: "开学季时刻",
+    desc: "在哪些整点执行开学季任务（0-23，可多个）。活动未开启时会自动跳过，不算失败",
     def: [12],
   },
   {
-    key: 'cat_enabled',
-    kind: 'bool',
-    label: '夜猫任务',
-    desc: '在夜猫窗口（23:00–08:00）补做一次夜猫任务；窗口外会自动跳过',
+    key: "cat_enabled",
+    kind: "bool",
+    label: "夜猫任务",
+    desc: "在夜猫窗口（23:00–08:00）补做一次夜猫任务；窗口外会自动跳过",
     def: true,
   },
   {
-    key: 'cat_hours',
-    kind: 'hours',
-    label: '夜猫时刻',
-    desc: '在哪些整点尝试夜猫任务（0-23，可多个）。默认凌晨 1 点；窗口内每天最多补一次',
+    key: "cat_hours",
+    kind: "hours",
+    label: "夜猫时刻",
+    desc: "在哪些整点尝试夜猫任务（0-23，可多个）。默认凌晨 1 点；窗口内每天最多补一次",
     def: [1],
   },
   {
-    key: 'activity_report_count',
-    kind: 'num',
-    label: '每次上报条数',
-    desc: '每个账号每次活跃上报发几条。领养猫需要 5 次对话，默认 5 条一次刷满；填 1 即旧行为',
-    unit: '条',
+    key: "activity_report_count",
+    kind: "num",
+    label: "每次上报条数",
+    desc: "每个账号每次活跃上报发几条。领养猫需要 5 次对话，默认 5 条一次刷满；填 1 即旧行为",
+    unit: "条",
     min: 1,
     max: 20,
     def: 5,
@@ -429,53 +447,55 @@ const SCHEDULE_FIELDS: Field[] = [
 
 const COOLDOWN_FIELDS: Field[] = [
   {
-    key: 'soft_rate',
-    kind: 'duration',
-    label: '软限流冷却基数',
-    desc: '被腾讯限流后，账号冷却多久。数值越大越保守（格式如 600s / 10m / 1h）',
-    def: '600s',
+    key: "soft_rate",
+    kind: "duration",
+    label: "软限流冷却基数",
+    desc: "被腾讯限流后，账号冷却多久。数值越大越保守（格式如 600s / 10m / 1h）",
+    def: "600s",
   },
   {
-    key: 'soft_rate_max',
-    kind: 'duration',
-    label: '冷却退避上限',
-    desc: '连续触发限流会逐次延长冷却，这是延长后的封顶值（格式如 2h）',
-    def: '2h',
+    key: "soft_rate_max",
+    kind: "duration",
+    label: "冷却退避上限",
+    desc: "连续触发限流会逐次延长冷却，这是延长后的封顶值（格式如 2h）",
+    def: "2h",
   },
   {
-    key: 'credit_exhausted',
-    kind: 'duration',
+    key: "credit_exhausted",
+    kind: "duration",
     // 这里「留空」与「填 0」是两回事：空 = 默认行为，0 = 上游判非法。desc 必须把
     // 「不能填 0」写出来，否则用户按「留空或 0 关闭」的习惯填 0 会被判格式错误。
-    label: '积分耗尽冷却',
-    desc: '账号积分用完后的冷却时长。留空 = 冷却到次日 4 点、等签到恢复（默认）；'
-      + '填了就只退出这一小段（如 10m / 1h），到期自动回到可用池。不能填 0',
-    def: '',
+    label: "积分耗尽冷却",
+    desc:
+      "账号积分用完后的冷却时长。留空 = 冷却到次日 4 点、等签到恢复（默认）；" +
+      "填了就只退出这一小段（如 10m / 1h），到期自动回到可用池。不能填 0",
+    def: "",
     allowEmpty: true,
   },
 ];
 
 const POOL_FIELDS: Field[] = [
   {
-    key: 'max_in_flight',
-    kind: 'num',
-    label: '单账号最大并发',
-    desc: '一个账号同时处理几个请求。调大能提高吞吐，但更容易触发腾讯限流（0 = 不限制）',
-    unit: '个',
+    key: "max_in_flight",
+    kind: "num",
+    label: "单账号最大并发",
+    desc: "一个账号同时处理几个请求。调大能提高吞吐，但更容易触发腾讯限流（0 = 不限制）",
+    unit: "个",
     min: 0,
     max: 32,
     def: 3,
   },
   {
-    key: 'max_in_flight_global',
-    kind: 'num',
-    label: '国际版单账号最大并发',
+    key: "max_in_flight_global",
+    kind: "num",
+    label: "国际版单账号最大并发",
     // 语义与 max_in_flight **不同**（上游如此）：那边 0 = 不限制，这边 0/负数
     // = 未设置、回落默认 2（上游 normalize 逻辑，见其 config.go:319）。
     // 写成「不填则跟随」会误导 —— 它并不跟随上面的值。
-    desc: '国际版单独用这个上限。国际版的风控更严，官方默认压到 2——'
-      + '并发越高越容易被判为异常流量。填 0 表示用默认值 2（注意与上面那个「0 = 不限制」不同）',
-    unit: '个',
+    desc:
+      "国际版单独用这个上限。国际版的风控更严，官方默认压到 2——" +
+      "并发越高越容易被判为异常流量。填 0 表示用默认值 2（注意与上面那个「0 = 不限制」不同）",
+    unit: "个",
     min: 0,
     // 上限与后端 _INT_RANGES 的 max_in_flight_global 保持一致（0-64）：
     // 不一致会出现「JSON 里能设、表单编辑时被拒」的矛盾。
@@ -483,202 +503,211 @@ const POOL_FIELDS: Field[] = [
     def: 2,
   },
   {
-    key: 'max_total_concurrency',
-    kind: 'num',
-    label: '全池并发上限',
-    desc: '所有账号同时在途请求的总上限；0 = 不限。顶满时按「满额等待上限」等待，超时回 503',
-    unit: '个',
+    key: "max_total_concurrency",
+    kind: "num",
+    label: "全池并发上限",
+    desc: "所有账号同时在途请求的总上限；0 = 不限。顶满时按「满额等待上限」等待，超时回 503",
+    unit: "个",
     min: 0,
     max: 4096,
     def: 0,
   },
   {
-    key: 'acquire_timeout',
-    kind: 'duration',
-    label: '满额等待上限',
-    desc: '账号/全池并发满时最多等待多久；0 = 不等待（旧行为，直接 503）。格式如 30s / 2m',
-    def: '30s',
+    key: "acquire_timeout",
+    kind: "duration",
+    label: "满额等待上限",
+    desc: "账号/全池并发满时最多等待多久；0 = 不等待（旧行为，直接 503）。格式如 30s / 2m",
+    def: "30s",
   },
   {
-    key: 'max_queue_depth',
-    kind: 'num',
-    label: '等待队列上限',
-    desc: '最多允许多少请求排队；0 = 不限（不推荐）。队列满直接 503',
-    unit: '个',
+    key: "max_queue_depth",
+    kind: "num",
+    label: "等待队列上限",
+    desc: "最多允许多少请求排队；0 = 不限（不推荐）。队列满直接 503",
+    unit: "个",
     min: 0,
     max: 4096,
     def: 64,
   },
   {
-    key: 'credit_floor',
-    kind: 'num',
-    label: '保底积分',
-    desc: '账号可用积分低于该值时不再选它，换用其他账号；只有全部账号都低于保底时才会继续用。余额未同步的账号不参与判断，0 = 关闭',
-    unit: '积分',
+    key: "credit_floor",
+    kind: "num",
+    label: "保底积分",
+    desc: "账号可用积分低于该值时不再选它，换用其他账号；只有全部账号都低于保底时才会继续用。余额未同步的账号不参与判断，0 = 关闭",
+    unit: "积分",
     min: 0,
     max: 1000000,
     def: 0,
   },
   {
-
-    key: 'breaker_threshold',
-    kind: 'num',
-    label: '连续失败熔断阈值',
-    desc: '某账号连续失败多少次后，自动暂停使用它一段时间',
-    unit: '次',
+    key: "breaker_threshold",
+    kind: "num",
+    label: "连续失败熔断阈值",
+    desc: "某账号连续失败多少次后，自动暂停使用它一段时间",
+    unit: "次",
     min: 1,
     max: 100,
     def: 3,
   },
   {
-    key: 'breaker_cooldown',
-    kind: 'duration',
-    label: '熔断基础冷却',
-    desc: '被熔断的账号先等待多久（格式如 30m / 1h）',
-    def: '30m',
+    key: "breaker_cooldown",
+    kind: "duration",
+    label: "熔断基础冷却",
+    desc: "被熔断的账号先等待多久（格式如 30m / 1h）",
+    def: "30m",
   },
   {
-    key: 'breaker_cooldown_max',
-    kind: 'duration',
-    label: '熔断冷却上限',
-    desc: '反复熔断会指数退避延长，这是封顶值（格式如 6h）',
-    def: '6h',
+    key: "breaker_cooldown_max",
+    kind: "duration",
+    label: "熔断冷却上限",
+    desc: "反复熔断会指数退避延长，这是封顶值（格式如 6h）",
+    def: "6h",
   },
   {
-    key: 'idle_weight_per_hour',
-    kind: 'num',
-    label: '闲置补偿 / 小时',
-    desc: '账号每闲置 1 小时增加一点调度权重，让久未使用的账号优先被选中',
+    key: "idle_weight_per_hour",
+    kind: "num",
+    label: "闲置补偿 / 小时",
+    desc: "账号每闲置 1 小时增加一点调度权重，让久未使用的账号优先被选中",
     min: 0,
     max: 10,
     step: 0.1,
     def: 0.5,
   },
   {
-    key: 'idle_weight_max',
-    kind: 'num',
-    label: '闲置补偿上限',
-    desc: '闲置加成的封顶值，避免某个账号权重无限增大',
+    key: "idle_weight_max",
+    kind: "num",
+    label: "闲置补偿上限",
+    desc: "闲置加成的封顶值，避免某个账号权重无限增大",
     min: 0,
     max: 100,
     step: 0.5,
     def: 5,
   },
   {
-    key: 'expiring_soon',
-    kind: 'duration',
-    label: '快过期积分窗口',
-    desc: '到期时间落在此窗口内的积分会被标记为「快过期」，选号时优先消耗掉，避免白白过期。留空或填 0 = 关闭该优化',
+    key: "expiring_soon",
+    kind: "duration",
+    label: "快过期积分窗口",
+    desc: "到期时间落在此窗口内的积分会被标记为「快过期」，选号时优先消耗掉，避免白白过期。留空或填 0 = 关闭该优化",
     offWhenZero: true,
-    def: '168h',
+    def: "168h",
   },
   {
-    key: 'cost_explore_interval',
-    kind: 'duration',
-    label: '成本档位探索周期',
+    key: "cost_explore_interval",
+    kind: "duration",
+    label: "成本档位探索周期",
     // 语义偏「调优」而非「必需」，如实说清代价：探索期间会改走成本更低的档位，
     // 因此可能与平时选到的账号不同。默认 30m 相当于每模型每天最多 48 次。
-    desc: '上游的选号优化：长时间只用高成本档位时，每隔这么久会改走一次低成本档位探测，'
-      + '成功就留在低档（省钱）。留空 = 用上游默认 30m，填 0 = 关闭该优化',
+    desc:
+      "上游的选号优化：长时间只用高成本档位时，每隔这么久会改走一次低成本档位探测，" +
+      "成功就留在低档（省钱）。留空 = 用上游默认 30m，填 0 = 关闭该优化",
     offWhenZero: true,
-    def: '30m',
+    def: "30m",
   },
   {
-    key: 'balance_window',
-    kind: 'duration',
-    label: '窗口用量调度',
-    desc: '按 (账号, 模型) 本窗口 token 用量反比降权，把流量从热点号摊开。'
-      + '留空 = 上游默认 1h，填 0 = 关闭（行为与旧版一致）',
+    key: "balance_window",
+    kind: "duration",
+    label: "窗口用量调度",
+    desc:
+      "按 (账号, 模型) 本窗口 token 用量反比降权，把流量从热点号摊开。" +
+      "留空 = 上游默认 1h，填 0 = 关闭（行为与旧版一致）",
     offWhenZero: true,
-    def: '1h',
+    def: "1h",
   },
   {
-    key: 'model_fallback',
-    kind: 'map',
-    label: '模型降级路由',
-    desc: '6004 模型级限流时同账号改用等价模型，例如 deepseek-v4.1-flash=deepseek-v4-flash。'
-      + '每行一条 key=value；键支持裸名或 cn:/global: 前缀。留空 = 不降级',
-    placeholder: 'deepseek-v4.1-flash=deepseek-v4-flash',
+    key: "model_fallback",
+    kind: "map",
+    label: "模型降级路由",
+    desc:
+      "6004 模型级限流时同账号改用等价模型，例如 deepseek-v4.1-flash=deepseek-v4-flash。" +
+      "每行一条 key=value；键支持裸名或 cn:/global: 前缀。留空 = 不降级",
+    placeholder: "deepseek-v4.1-flash=deepseek-v4-flash",
     def: {},
   },
 ];
 
 const FEATURES_FIELDS: Field[] = [
   {
-    key: 'embeddings_enabled',
-    kind: 'bool',
-    label: '嵌入端点（/v1/embeddings）',
-    desc: '开启后网关提供 OpenAI 兼容的 /v1/embeddings（实验特性）。上游唯一实测可用的'
-      + '嵌入模型是 bge-m3；关闭时端点仍存在但返回 403 embeddings_disabled',
+    key: "embeddings_enabled",
+    kind: "bool",
+    label: "嵌入端点（/v1/embeddings）",
+    desc:
+      "开启后网关提供 OpenAI 兼容的 /v1/embeddings（实验特性）。上游唯一实测可用的" +
+      "嵌入模型是 bge-m3；关闭时端点仍存在但返回 403 embeddings_disabled",
     def: false,
   },
   {
-    key: 'sanitize_blacklist_fingerprints',
-    kind: 'bool',
-    label: '出站请求指纹脱敏',
-    desc: '对发往上游的请求做轻量脱敏，降低被判定异常的概率。除非在排查问题，否则建议保持开启',
+    key: "sanitize_blacklist_fingerprints",
+    kind: "bool",
+    label: "出站请求指纹脱敏",
+    desc: "对发往上游的请求做轻量脱敏，降低被判定异常的概率。除非在排查问题，否则建议保持开启",
     def: true,
   },
   {
-    key: 'reasoning_as_content',
-    kind: 'bool',
-    label: '思考内容兜底为正文',
-    desc: '模型在思考模式下正文为空时，把推理原文同时作为正文下发，避免只看正文的客户端'
-      + '显示空回复。代价：同时渲染推理与正文的客户端会把同一段话显示两遍'
-      + '（表现为「推理变成了正文」）。客户端能显示推理时建议关闭',
+    key: "reasoning_as_content",
+    kind: "bool",
+    label: "思考内容兜底为正文",
+    desc:
+      "模型在思考模式下正文为空时，把推理原文同时作为正文下发，避免只看正文的客户端" +
+      "显示空回复。代价：同时渲染推理与正文的客户端会把同一段话显示两遍" +
+      "（表现为「推理变成了正文」）。客户端能显示推理时建议关闭",
     def: true,
   },
 ];
 
 const SESSION_FIELDS: Field[] = [
   {
-    key: 'enabled',
-    kind: 'bool',
-    label: '会话粘性',
-    desc: '同一会话的连续请求尽量路由到同一账号，多轮对话更连贯（多实例部署时依赖 Redis）',
+    key: "enabled",
+    kind: "bool",
+    label: "会话粘性",
+    desc: "同一会话的连续请求尽量路由到同一账号，多轮对话更连贯（多实例部署时依赖 Redis）",
     def: true,
   },
   {
-    key: 'ttl',
-    kind: 'duration',
-    label: '会话保持时长',
-    desc: '一次会话多久没活动就解除绑定（格式如 30m / 1h）',
-    def: '30m',
+    key: "ttl",
+    kind: "duration",
+    label: "会话保持时长",
+    desc: "一次会话多久没活动就解除绑定（格式如 30m / 1h）",
+    def: "30m",
   },
   {
-    key: 'gc_interval',
-    kind: 'duration',
-    label: '会话清理周期',
-    desc: '后台多久清理一次过期会话（格式如 5m / 10m）',
-    def: '5m',
+    key: "gc_interval",
+    kind: "duration",
+    label: "会话清理周期",
+    desc: "后台多久清理一次过期会话（格式如 5m / 10m）",
+    def: "5m",
   },
 ];
 
 const PROMPT_FIELDS: Field[] = [
   {
-    key: 'mode',
-    kind: 'select',
-    label: '系统提示词模式',
-    desc: 'passthrough：原样透传客户端传来的 system 消息；custom：网关用自有提示词替换它；'
-      + 'append：两者并用——在开头连续的 system/developer 块之后插入网关 system，既有消息逐字不动',
+    key: "mode",
+    kind: "select",
+    label: "系统提示词模式",
+    desc:
+      "passthrough：原样透传客户端传来的 system 消息；custom：网关用自有提示词替换它；" +
+      "append：两者并用——在开头连续的 system/developer 块之后插入网关 system，既有消息逐字不动",
     caution:
-      '默认 passthrough 会把下游的 system prompt 原样送给上游。若你依赖网关自己的提示词来稳定行为（或避免 system 指纹被判异常），请改为 custom；'
-      + '若既要保留客户端原始 system、又要网关的提示词生效，用 append。',
+      "默认 passthrough 会把下游的 system prompt 原样送给上游。若你依赖网关自己的提示词来稳定行为（或避免 system 指纹被判异常），请改为 custom；" +
+      "若既要保留客户端原始 system、又要网关的提示词生效，用 append。",
     options: [
-      {value: 'passthrough', label: 'passthrough（透传客户端 system，默认）'},
-      {value: 'append', label: 'append（保留客户端 system，其后插入网关提示词）'},
-      {value: 'custom', label: 'custom（替换为网关提示词）'},
+      { value: "passthrough", label: "passthrough（透传客户端 system，默认）" },
+      {
+        value: "append",
+        label: "append（保留客户端 system，其后插入网关提示词）",
+      },
+      { value: "custom", label: "custom（替换为网关提示词）" },
     ],
-    def: 'passthrough',
+    def: "passthrough",
   },
   {
-    key: 'file',
-    kind: 'text',
-    label: '自定义提示词文件',
-    desc: '在 custom 与 append 模式下生效。留空使用内置默认提示词',
-    caution: '路径必须存在于上游容器内且可读；写错会导致上游启动失败、反代不可用。不确定就留空。',
-    placeholder: '留空 = 使用内置默认',
-    def: '',
+    key: "file",
+    kind: "text",
+    label: "自定义提示词文件",
+    desc: "在 custom 与 append 模式下生效。留空使用内置默认提示词",
+    caution:
+      "路径必须存在于上游容器内且可读；写错会导致上游启动失败、反代不可用。不确定就留空。",
+    placeholder: "留空 = 使用内置默认",
+    def: "",
   },
 ];
 
@@ -694,12 +723,13 @@ const PROMPT_FIELDS: Field[] = [
  */
 const SERVER_FIELDS: Field[] = [
   {
-    key: 'max_body_mb',
-    kind: 'num',
-    label: '请求体上限（旧版上游）',
-    desc: '仅对**旧版**上游生效：上游 9d1a21b 起已移除该配置、不再限制请求体大小。'
-      + '本网关自身的入站上限由环境变量 WB_GATEWAY_MAX_BODY_MB 控制（默认 32 MB）',
-    unit: 'MB',
+    key: "max_body_mb",
+    kind: "num",
+    label: "请求体上限（旧版上游）",
+    desc:
+      "仅对**旧版**上游生效：上游 9d1a21b 起已移除该配置、不再限制请求体大小。" +
+      "本网关自身的入站上限由环境变量 WB_GATEWAY_MAX_BODY_MB 控制（默认 32 MB）",
+    unit: "MB",
     min: 1,
     max: 256,
     def: 8,
@@ -708,126 +738,131 @@ const SERVER_FIELDS: Field[] = [
 
 const UPSTREAM_FIELDS: Field[] = [
   {
-    key: 'tls_fingerprint',
-    kind: 'select',
-    label: '出站 TLS 指纹',
-    desc: 'node = 复刻官方 Node/OpenSSL 的 ClientHello（JA3+JA4 双对齐）；'
-      + 'go = crypto/tls 原生形态。指纹级变更，建议先验证再开启',
+    key: "tls_fingerprint",
+    kind: "select",
+    label: "出站 TLS 指纹",
+    desc:
+      "node = 复刻官方 Node/OpenSSL 的 ClientHello（JA3+JA4 双对齐）；" +
+      "go = crypto/tls 原生形态。指纹级变更，建议先验证再开启",
     options: [
-      {value: 'go', label: 'go（原生，默认）'},
-      {value: 'node', label: 'node（复刻官方）'},
+      { value: "go", label: "go（原生，默认）" },
+      { value: "node", label: "node（复刻官方）" },
     ],
-    def: 'go',
+    def: "go",
   },
   {
-    key: 'head_order',
-    kind: 'bool',
-    label: '出站头按官方顺序发送',
-    desc: '在连接层把请求头重排成官方真机顺序。默认关闭：顺序对齐属于指纹级变更，'
-      + '开启后仅对新建连接生效',
+    key: "head_order",
+    kind: "bool",
+    label: "出站头按官方顺序发送",
+    desc:
+      "在连接层把请求头重排成官方真机顺序。默认关闭：顺序对齐属于指纹级变更，" +
+      "开启后仅对新建连接生效",
     def: false,
   },
   {
-    key: 'cn_chat_base',
-    kind: 'text',
-    label: '国内版 Chat 基址',
-    desc: '国内版的聊天 / 模型接口基址，留空用内置默认（copilot.tencent.com）。'
-      + '必须以 http:// 或 https:// 开头，否则上游启动失败',
-    placeholder: '留空 = https://copilot.tencent.com',
-    def: '',
+    key: "cn_chat_base",
+    kind: "text",
+    label: "国内版 Chat 基址",
+    desc:
+      "国内版的聊天 / 模型接口基址，留空用内置默认（copilot.tencent.com）。" +
+      "必须以 http:// 或 https:// 开头，否则上游启动失败",
+    placeholder: "留空 = https://copilot.tencent.com",
+    def: "",
   },
   {
-    key: 'user_agent',
-    kind: 'text',
-    label: '出站 User-Agent',
-    desc: '网关向腾讯发起请求时使用的客户端标识，留空用内置默认（已对齐官方 WorkBuddy）',
-    placeholder: '留空 = 内置默认',
-    def: '',
+    key: "user_agent",
+    kind: "text",
+    label: "出站 User-Agent",
+    desc: "网关向腾讯发起请求时使用的客户端标识，留空用内置默认（已对齐官方 WorkBuddy）",
+    placeholder: "留空 = 内置默认",
+    def: "",
   },
   {
-    key: 'client_name',
-    kind: 'text',
-    label: '客户端名称',
-    desc: '用量归属头（X-Product / X-IDE-Name / X-IDE-Type / X-IDE-Version）的取值，影响官网「使用端」显示。留空 = 对齐官方桌面端（WorkBuddy）；填 SaaS 可还原旧行为',
-    placeholder: '留空 = WorkBuddy（对齐官方桌面端）',
-    def: '',
+    key: "client_name",
+    kind: "text",
+    label: "客户端名称",
+    desc: "用量归属头（X-Product / X-IDE-Name / X-IDE-Type / X-IDE-Version）的取值，影响官网「使用端」显示。留空 = 对齐官方桌面端（WorkBuddy）；填 SaaS 可还原旧行为",
+    placeholder: "留空 = WorkBuddy（对齐官方桌面端）",
+    def: "",
   },
   {
-    key: 'client_version',
-    kind: 'text',
-    label: '客户端版本',
-    desc: '出站 UA 里 WorkBuddy/<版本> 这段，也用于 X-IDE-Version 头。留空 = 内置默认（对齐官方分发包）',
-    placeholder: '留空 = 内置默认',
-    def: '',
+    key: "client_version",
+    kind: "text",
+    label: "客户端版本",
+    desc: "出站 UA 里 WorkBuddy/<版本> 这段，也用于 X-IDE-Version 头。留空 = 内置默认（对齐官方分发包）",
+    placeholder: "留空 = 内置默认",
+    def: "",
   },
   {
-    key: 'cli_version',
-    kind: 'text',
-    label: 'CLI 版本',
-    desc: '出站 UA 里 CLI/<版本> 这段。留空 = 内置默认',
-    placeholder: '留空 = 内置默认',
-    def: '',
+    key: "cli_version",
+    kind: "text",
+    label: "CLI 版本",
+    desc: "出站 UA 里 CLI/<版本> 这段。留空 = 内置默认",
+    placeholder: "留空 = 内置默认",
+    def: "",
   },
   {
-    key: 'device_token_file',
-    kind: 'text',
-    label: '设备 Token 文件',
-    desc: '宿主上存放 device token 的文件路径，留空则不读文件。上游每 5 分钟读一次，读失败自动忽略',
-    placeholder: '留空 = 不读文件',
-    def: '',
+    key: "device_token_file",
+    kind: "text",
+    label: "设备 Token 文件",
+    desc: "宿主上存放 device token 的文件路径，留空则不读文件。上游每 5 分钟读一次，读失败自动忽略",
+    placeholder: "留空 = 不读文件",
+    def: "",
   },
   {
-    key: 'passthrough_ip',
-    kind: 'bool',
-    label: '透传客户端 IP',
-    desc: '是否把客户端 IP（X-Forwarded-For / X-Real-IP）透传给上游。缺省关闭——不把内网/代理 IP 暴露给上游',
+    key: "passthrough_ip",
+    kind: "bool",
+    label: "透传客户端 IP",
+    desc: "是否把客户端 IP（X-Forwarded-For / X-Real-IP）透传给上游。缺省关闭——不把内网/代理 IP 暴露给上游",
     def: false,
   },
   // 图片策略（契约 §5 / 上游 upstream.*）。这三个键只作用于**默认上游**：
   // 非默认分组请到该实例自己的面板/配置文件里改（UpstreamEndpoints 有说明）。
   {
-    key: 'max_images',
-    kind: 'num',
-    label: '单请求图片上限',
-    desc: '一次请求最多保留多少张图片（0 = 不限）。truncate 保留最新的 N 张，error 直接拒绝。只作用于默认上游',
-    unit: '张',
+    key: "max_images",
+    kind: "num",
+    label: "单请求图片上限",
+    desc: "一次请求最多保留多少张图片（0 = 不限）。truncate 保留最新的 N 张，error 直接拒绝。只作用于默认上游",
+    unit: "张",
     min: 0,
     max: 100,
     def: 0,
   },
   {
-    key: 'image_policy',
-    kind: 'select',
-    label: '超限图片策略',
-    desc: '请求图片数超过上限时怎么处理：passthrough 原样透传、truncate 保留最新 N 张、error 返回 413。只作用于默认上游',
+    key: "image_policy",
+    kind: "select",
+    label: "超限图片策略",
+    desc: "请求图片数超过上限时怎么处理：passthrough 原样透传、truncate 保留最新 N 张、error 返回 413。只作用于默认上游",
     options: [
-      {value: 'passthrough', label: 'passthrough（不处理，默认）'},
-      {value: 'truncate', label: 'truncate（保留最新 N 张）'},
-      {value: 'error', label: 'error（超限直接拒绝）'},
+      { value: "passthrough", label: "passthrough（不处理，默认）" },
+      { value: "truncate", label: "truncate（保留最新 N 张）" },
+      { value: "error", label: "error（超限直接拒绝）" },
     ],
-    def: 'passthrough',
+    def: "passthrough",
   },
   {
-    key: 'capability_guard',
-    kind: 'bool',
-    label: '图片能力预检',
-    desc: '开启后，模型目录**显式**声明不支持图片时，带图请求在选号前直接 400；目录未声明能力时放行（fail-open）。只作用于默认上游',
+    key: "capability_guard",
+    kind: "bool",
+    label: "图片能力预检",
+    desc: "开启后，模型目录**显式**声明不支持图片时，带图请求在选号前直接 400；目录未声明能力时放行（fail-open）。只作用于默认上游",
     def: false,
   },
   {
-    key: 'gzip_body',
-    kind: 'bool',
-    label: '压缩大请求体（gzip）',
-    desc: '超过 64 KB 的对话请求先 gzip 压缩再发给上游。服务器出口带宽窄时长上下文的'
-      + '首字节能快 20 秒以上；短对话不压缩、无额外开销。上游不接受压缩时会自动改用未压缩重发',
+    key: "gzip_body",
+    kind: "bool",
+    label: "压缩大请求体（gzip）",
+    desc:
+      "超过 64 KB 的对话请求先 gzip 压缩再发给上游。服务器出口带宽窄时长上下文的" +
+      "首字节能快 20 秒以上；短对话不压缩、无额外开销。上游不接受压缩时会自动改用未压缩重发",
     def: true,
   },
   {
-    key: 'http2',
-    kind: 'bool',
-    label: '出站 HTTP/2',
-    desc: '让网关向腾讯发请求时优先协商 HTTP/2。默认关闭：现行 HTTP/1.1 路径经过长期验证；'
-      + '开启前请确认流式长连接与代理线路在目标网络可用',
+    key: "http2",
+    kind: "bool",
+    label: "出站 HTTP/2",
+    desc:
+      "让网关向腾讯发请求时优先协商 HTTP/2。默认关闭：现行 HTTP/1.1 路径经过长期验证；" +
+      "开启前请确认流式长连接与代理线路在目标网络可用",
     def: false,
   },
 ];
@@ -841,27 +876,27 @@ const UPSTREAM_FIELDS: Field[] = [
  */
 const GLOBAL_FIELDS: Field[] = [
   {
-    key: 'enabled',
-    kind: 'bool',
-    label: '启用国际版路由',
-    desc: '开启后，realm=global 的账号走 workbuddy.ai（国际版模型与端点）。关闭 = 锁死纯 CN：此时国际版账号会被当成国内版账号发往国内端点，属配置错误',
+    key: "enabled",
+    kind: "bool",
+    label: "启用国际版路由",
+    desc: "开启后，realm=global 的账号走 workbuddy.ai（国际版模型与端点）。关闭 = 锁死纯 CN：此时国际版账号会被当成国内版账号发往国内端点，属配置错误",
     def: true,
   },
   {
-    key: 'chat_base',
-    kind: 'text',
-    label: '国际版 Chat 基址',
-    desc: '国际版的聊天 / 登录 / 模型接口基址，留空用内置默认 https://www.workbuddy.ai',
-    placeholder: '留空 = https://www.workbuddy.ai',
-    def: '',
+    key: "chat_base",
+    kind: "text",
+    label: "国际版 Chat 基址",
+    desc: "国际版的聊天 / 登录 / 模型接口基址，留空用内置默认 https://www.workbuddy.ai",
+    placeholder: "留空 = https://www.workbuddy.ai",
+    def: "",
   },
   {
-    key: 'billing_base',
-    kind: 'text',
-    label: '国际版 Billing 基址',
-    desc: '国际版的积分 / trial 接口基址，留空用内置默认 https://www.workbuddy.ai',
-    placeholder: '留空 = https://www.workbuddy.ai',
-    def: '',
+    key: "billing_base",
+    kind: "text",
+    label: "国际版 Billing 基址",
+    desc: "国际版的积分 / trial 接口基址，留空用内置默认 https://www.workbuddy.ai",
+    placeholder: "留空 = https://www.workbuddy.ai",
+    def: "",
   },
 ];
 
@@ -875,32 +910,45 @@ const GLOBAL_FIELDS: Field[] = [
  */
 const ADMIN_FIELDS: Field[] = [
   {
-    key: 'enabled',
-    kind: 'bool',
-    label: '启用账号管理接口',
-    desc: '让「临时停用」只摘除转发流量（签到 / 保活照常、积分与凭证保持活跃）。'
-      + '不开启时停用会回退为「改文件名」，账号会完全退出账号池、任务一并停止。'
-      + '**需重启上游容器生效**；且上游要求 api_key 非空，否则拒绝启动',
+    key: "enabled",
+    kind: "bool",
+    label: "启用账号管理接口",
+    desc:
+      "让「临时停用」只摘除转发流量（签到 / 保活照常、积分与凭证保持活跃）。" +
+      "不开启时停用会回退为「改文件名」，账号会完全退出账号池、任务一并停止。" +
+      "**需重启上游容器生效**；且上游要求 api_key 非空，否则拒绝启动",
     def: false,
   },
 ];
 
-type Group = 'schedule' | 'prompt' | 'cooldown' | 'features' | 'session' | 'pool' | 'server' | 'upstream' | 'global' | 'admin' | 'modelpolicy' | 'thinking';
+type Group =
+  | "schedule"
+  | "prompt"
+  | "cooldown"
+  | "features"
+  | "session"
+  | "pool"
+  | "server"
+  | "upstream"
+  | "global"
+  | "admin"
+  | "modelpolicy"
+  | "thinking";
 
 /** 高级 JSON 编辑器里可直写的上游配置段（与后端 _EDITABLE_SECTIONS 一致） */
 type WireSection =
-  | 'schedule'
-  | 'cooldown'
-  | 'pool'
-  | 'features'
-  | 'session_sticky'
-  | 'prompt'
-  | 'server'
-  | 'upstream'
-  | 'global'
-  | 'admin'
-  | 'models'
-  | 'thinking';
+  | "schedule"
+  | "cooldown"
+  | "pool"
+  | "features"
+  | "session_sticky"
+  | "prompt"
+  | "server"
+  | "upstream"
+  | "global"
+  | "admin"
+  | "models"
+  | "thinking";
 
 interface GroupDef {
   id: Group;
@@ -913,166 +961,173 @@ interface GroupDef {
 
 const MODEL_POLICY_FIELDS: Field[] = [
   {
-    key: 'allowed',
-    kind: 'list',
-    label: '模型白名单',
-    desc: '只放行列表内模型；留空 = 全部放行。条目支持裸名（两域）与 cn:/global: 前缀（只该域）。'
-      + '白名单同时作用于 /v1/models 列表与点名调用，白名单外一律 400',
-    placeholder: 'deepseek-v4.1-flash, global:glm-5.3',
+    key: "allowed",
+    kind: "list",
+    label: "模型白名单",
+    desc:
+      "只放行列表内模型；留空 = 全部放行。条目支持裸名（两域）与 cn:/global: 前缀（只该域）。" +
+      "白名单同时作用于 /v1/models 列表与点名调用，白名单外一律 400",
+    placeholder: "deepseek-v4.1-flash, global:glm-5.3",
     def: [],
   },
   {
-    key: 'hidden',
-    kind: 'list',
-    label: '模型黑名单',
-    desc: '隐藏列表内模型；留空 = 不隐藏。与白名单同时配置时取交集：'
-      + '白名单圈定可见集合，黑名单再从里面剔除',
-    placeholder: 'glm-5.2, global:secret-model',
+    key: "hidden",
+    kind: "list",
+    label: "模型黑名单",
+    desc:
+      "隐藏列表内模型；留空 = 不隐藏。与白名单同时配置时取交集：" +
+      "白名单圈定可见集合，黑名单再从里面剔除",
+    placeholder: "glm-5.2, global:secret-model",
     def: [],
   },
 ];
 
 const THINKING_FIELDS: Field[] = [
   {
-    key: 'enabled',
-    kind: 'bool',
-    label: '启用思考档位策略',
-    desc: '关闭时网关完全不碰 reasoning_effort，行为与改前一致',
+    key: "enabled",
+    kind: "bool",
+    label: "启用思考档位策略",
+    desc: "关闭时网关完全不碰 reasoning_effort，行为与改前一致",
     def: false,
   },
   {
-    key: 'default_effort',
-    kind: 'select',
-    label: '默认思考档位',
-    desc: '客户端没带档位时补的档；max = 模型支持的最高档，不支持时落到不高于它的最高支持档',
+    key: "default_effort",
+    kind: "select",
+    label: "默认思考档位",
+    desc: "客户端没带档位时补的档；max = 模型支持的最高档，不支持时落到不高于它的最高支持档",
     options: [
-      {value: 'max', label: 'max（最高支持档）'},
-      {value: 'high', label: 'high'},
-      {value: 'medium', label: 'medium'},
-      {value: 'low', label: 'low'},
-      {value: 'minimal', label: 'minimal'},
-      {value: 'off', label: 'off（关闭思考）'},
+      { value: "max", label: "max（最高支持档）" },
+      { value: "high", label: "high" },
+      { value: "medium", label: "medium" },
+      { value: "low", label: "low" },
+      { value: "minimal", label: "minimal" },
+      { value: "off", label: "off（关闭思考）" },
     ],
-    def: 'max',
+    def: "max",
   },
   {
-    key: 'client_priority',
-    kind: 'bool',
-    label: '客户端优先',
-    desc: '开启：客户端发了档位就按客户端（含关闭），只在缺档时补默认；'
-      + '关闭：网关优先改写客户端档位',
+    key: "client_priority",
+    kind: "bool",
+    label: "客户端优先",
+    desc:
+      "开启：客户端发了档位就按客户端（含关闭），只在缺档时补默认；" +
+      "关闭：网关优先改写客户端档位",
     def: true,
   },
   {
-    key: 'override_scope',
-    kind: 'select',
-    label: '覆盖范围（网关优先时）',
-    desc: 'level：只覆盖档位，尊重客户端主动关闭；all：连关闭也覆盖为开启 + 目标档',
+    key: "override_scope",
+    kind: "select",
+    label: "覆盖范围（网关优先时）",
+    desc: "level：只覆盖档位，尊重客户端主动关闭；all：连关闭也覆盖为开启 + 目标档",
     options: [
-      {value: 'level', label: 'level（只覆盖档位）'},
-      {value: 'all', label: 'all（连开关一起覆盖）'},
+      { value: "level", label: "level（只覆盖档位）" },
+      { value: "all", label: "all（连开关一起覆盖）" },
     ],
-    def: 'level',
+    def: "level",
   },
   {
-    key: 'model_defaults',
-    kind: 'map',
-    label: '按模型覆盖默认档',
-    desc: '每行 key=value；键支持裸名或 cn:/global: 前缀，值 max/high/... 或 inherit（不覆盖）',
-    placeholder: 'global:deepseek-v4.1-flash=high',
+    key: "model_defaults",
+    kind: "map",
+    label: "按模型覆盖默认档",
+    desc: "每行 key=value；键支持裸名或 cn:/global: 前缀，值 max/high/... 或 inherit（不覆盖）",
+    placeholder: "global:deepseek-v4.1-flash=high",
     def: {},
   },
 ];
 
 const GROUPS: GroupDef[] = [
   {
-    id: 'schedule',
-    section: 'schedule',
-    title: '定时任务',
-    desc: '六类任务各自独立排程：签到 / 猫猫旅行 / 活跃上报 / 保活 / 开学季 / 夜猫。可分别开关并设置执行时刻。签到、旅行、开学季、夜猫**只对国内版账号生效**——国际版没有这些体系；**活跃上报与保活两边都执行**，国际版没有签到，活跃上报是它唯一能刷新活跃状态的动作',
+    id: "schedule",
+    section: "schedule",
+    title: "定时任务",
+    desc: "六类任务各自独立排程：签到 / 猫猫旅行 / 活跃上报 / 保活 / 开学季 / 夜猫。可分别开关并设置执行时刻。签到、旅行、开学季、夜猫**只对国内版账号生效**——国际版没有这些体系；**活跃上报与保活两边都执行**，国际版没有签到，活跃上报是它唯一能刷新活跃状态的动作",
     fields: SCHEDULE_FIELDS,
   },
   {
-    id: 'prompt',
-    section: 'prompt',
-    title: '系统提示词',
-    desc: '网关如何对待客户端传来的 system / developer 消息',
+    id: "prompt",
+    section: "prompt",
+    title: "系统提示词",
+    desc: "网关如何对待客户端传来的 system / developer 消息",
     fields: PROMPT_FIELDS,
   },
   {
-    id: 'cooldown',
-    section: 'cooldown',
-    title: '限流与冷却',
-    desc: '被腾讯限流后的冷却策略',
+    id: "cooldown",
+    section: "cooldown",
+    title: "限流与冷却",
+    desc: "被腾讯限流后的冷却策略",
     fields: COOLDOWN_FIELDS,
   },
   {
-    id: 'features',
-    section: 'features',
-    title: '功能开关',
-    desc: '上游的进阶行为开关',
+    id: "features",
+    section: "features",
+    title: "功能开关",
+    desc: "上游的进阶行为开关",
     fields: FEATURES_FIELDS,
   },
   {
-    id: 'session',
-    section: 'session_sticky',
-    title: '会话粘性',
-    desc: '多轮对话的路由粘性与清理策略',
+    id: "session",
+    section: "session_sticky",
+    title: "会话粘性",
+    desc: "多轮对话的路由粘性与清理策略",
     fields: SESSION_FIELDS,
   },
   {
-    id: 'pool',
-    section: 'pool',
-    title: '并发与熔断',
-    desc: '控制账号池的并发能力与故障保护',
+    id: "pool",
+    section: "pool",
+    title: "并发与熔断",
+    desc: "控制账号池的并发能力与故障保护",
     fields: POOL_FIELDS,
   },
   {
-    id: 'server',
-    section: 'server',
-    title: '请求上限（旧版上游）',
-    desc: '仅当上游仍是 9d1a21b 之前的版本时生效',
+    id: "server",
+    section: "server",
+    title: "请求上限（旧版上游）",
+    desc: "仅当上游仍是 9d1a21b 之前的版本时生效",
     fields: SERVER_FIELDS,
   },
   {
-    id: 'upstream',
-    section: 'upstream',
-    title: '默认上游 · 出站标识与图片策略',
-    desc: '网关向腾讯发起请求时的客户端标识，以及图片数量/能力预检。'
-      + '这些字段只作用于**默认上游**；其它分组请到该实例自己的面板或配置文件里改',
+    id: "upstream",
+    section: "upstream",
+    title: "默认上游 · 出站标识与图片策略",
+    desc:
+      "网关向腾讯发起请求时的客户端标识，以及图片数量/能力预检。" +
+      "这些字段只作用于**默认上游**；其它分组请到该实例自己的面板或配置文件里改",
     fields: UPSTREAM_FIELDS,
   },
   {
-    id: 'modelpolicy',
-    section: 'models',
-    title: '模型可见性',
-    desc: '白名单 / 黑名单同时作用于 /v1/models 列表与点名调用；保存后立即生效。'
-      + '两者都支持裸名（两域）与 cn:/global: 前缀（只该域）',
+    id: "modelpolicy",
+    section: "models",
+    title: "模型可见性",
+    desc:
+      "白名单 / 黑名单同时作用于 /v1/models 列表与点名调用；保存后立即生效。" +
+      "两者都支持裸名（两域）与 cn:/global: 前缀（只该域）",
     fields: MODEL_POLICY_FIELDS,
   },
   {
-    id: 'thinking',
-    section: 'thinking',
-    title: '思考档位',
-    desc: '网关对 reasoning_effort 的取舍策略。默认关闭（不碰档位）；'
-      + '开启后按「客户端优先 / 网关优先 + 覆盖范围」决定实际出站档位',
+    id: "thinking",
+    section: "thinking",
+    title: "思考档位",
+    desc:
+      "网关对 reasoning_effort 的取舍策略。默认关闭（不碰档位）；" +
+      "开启后按「客户端优先 / 网关优先 + 覆盖范围」决定实际出站档位",
     fields: THINKING_FIELDS,
   },
   {
-    id: 'global',
-    section: 'global',
-    title: '国际版',
-    desc: '国际版（workbuddy.ai）路由开关与基址。关闭即锁死纯 CN',
+    id: "global",
+    section: "global",
+    title: "国际版",
+    desc: "国际版（workbuddy.ai）路由开关与基址。关闭即锁死纯 CN",
     fields: GLOBAL_FIELDS,
   },
   {
-    id: 'admin',
-    section: 'admin',
-    title: '账号管理接口',
-    desc: '账号页的「临时停用」走哪条路。**开启后**上游提供停用接口：停用只摘除转发流量，'
-      + '签到与令牌保活照常执行（积分与凭证保持活跃）；不开启则回退为改文件名，'
-      + '那会让账号完全退出账号池、任务也一并停止。'
-      + '改动后**需重启上游容器**才生效（上游只在启动时读这个开关）。',
+    id: "admin",
+    section: "admin",
+    title: "账号管理接口",
+    desc:
+      "账号页的「临时停用」走哪条路。**开启后**上游提供停用接口：停用只摘除转发流量，" +
+      "签到与令牌保活照常执行（积分与凭证保持活跃）；不开启则回退为改文件名，" +
+      "那会让账号完全退出账号池、任务也一并停止。" +
+      "改动后**需重启上游容器**才生效（上游只在启动时读这个开关）。",
     fields: ADMIN_FIELDS,
   },
 ];
@@ -1082,55 +1137,66 @@ type FieldValue = boolean | number | string;
 function defaultValues(fields: Field[]): Record<string, FieldValue> {
   const out: Record<string, FieldValue> = {};
   for (const f of fields) {
-    if (f.kind === 'hours') out[f.key] = hoursToText(f.def);
-    else if (f.kind === 'list') out[f.key] = (f.def as string[]).join(', ');
-    else if (f.kind === 'map') {
+    if (f.kind === "hours") out[f.key] = hoursToText(f.def);
+    else if (f.kind === "list") out[f.key] = (f.def as string[]).join(", ");
+    else if (f.kind === "map") {
       out[f.key] = Object.entries(f.def as Record<string, string>)
         .map(([k, v]) => `${k}=${v}`)
-        .join('\n');
+        .join("\n");
     } else out[f.key] = f.def as FieldValue;
   }
   return out;
 }
 
 /** 从配置中取出某个分组的已知字段（缺失或类型不符时回退到默认值） */
-function pickValues(fields: Field[], source: Record<string, unknown> | undefined): Record<string, FieldValue> {
+function pickValues(
+  fields: Field[],
+  source: Record<string, unknown> | undefined,
+): Record<string, FieldValue> {
   const out: Record<string, FieldValue> = {};
   for (const f of fields) {
     const raw = source?.[f.key];
     switch (f.kind) {
-      case 'bool':
-        out[f.key] = typeof raw === 'boolean' ? raw : f.def;
+      case "bool":
+        out[f.key] = typeof raw === "boolean" ? raw : f.def;
         break;
-      case 'num': {
-        const n = typeof raw === 'number' ? raw : Number(raw);
+      case "num": {
+        const n = typeof raw === "number" ? raw : Number(raw);
         out[f.key] = Number.isFinite(n) ? n : f.def;
         break;
       }
-      case 'hours':
+      case "hours":
         // 上游为 []int；表单里用 "9, 21" 这样的字符串承载，保存时再解析回数组
         out[f.key] = Array.isArray(raw) ? hoursToText(raw) : hoursToText(f.def);
         break;
-      case 'duration':
+      case "duration":
         out[f.key] = durationOk(f, raw) ? String(raw).trim() : f.def;
         break;
-      case 'select':
+      case "select":
         // 只接受枚举内的取值；配置里是别的值（上游改过枚举）时回退默认
-        out[f.key] = typeof raw === 'string' && f.options.some((o) => o.value === raw) ? raw : f.def;
+        out[f.key] =
+          typeof raw === "string" && f.options.some((o) => o.value === raw)
+            ? raw
+            : f.def;
         break;
-      case 'text':
-        out[f.key] = typeof raw === 'string' ? raw : f.def;
+      case "text":
+        out[f.key] = typeof raw === "string" ? raw : f.def;
         break;
-      case 'list':
-        out[f.key] = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').join(', ') : (f.def as string[]).join(', ');
+      case "list":
+        out[f.key] = Array.isArray(raw)
+          ? raw.filter((x): x is string => typeof x === "string").join(", ")
+          : (f.def as string[]).join(", ");
         break;
-      case 'map':
-        out[f.key] = raw && typeof raw === 'object' && !Array.isArray(raw)
-          ? Object.entries(raw as Record<string, unknown>)
-              .filter(([, v]) => typeof v === 'string')
-              .map(([k, v]) => `${k}=${v as string}`)
-              .join('\n')
-          : Object.entries(f.def as Record<string, string>).map(([k, v]) => `${k}=${v}`).join('\n');
+      case "map":
+        out[f.key] =
+          raw && typeof raw === "object" && !Array.isArray(raw)
+            ? Object.entries(raw as Record<string, unknown>)
+                .filter(([, v]) => typeof v === "string")
+                .map(([k, v]) => `${k}=${v as string}`)
+                .join("\n")
+            : Object.entries(f.def as Record<string, string>)
+                .map(([k, v]) => `${k}=${v}`)
+                .join("\n");
         break;
     }
   }
@@ -1139,36 +1205,36 @@ function pickValues(fields: Field[], source: Record<string, unknown> | undefined
 
 /** 文本类字段的即时校验（用于输入框下方提示，不阻塞输入） */
 function fieldError(f: Field, raw: FieldValue): string | undefined {
-  if (f.kind === 'num') {
+  if (f.kind === "num") {
     // 输入框的 min/max 只是浏览器属性，不参与提交校验，这里显式检查
     const n = Number(raw);
-    if (!Number.isFinite(n)) return tGlobal('settings.errNumber');
+    if (!Number.isFinite(n)) return tGlobal("settings.errNumber");
     if (n < f.min || n > f.max) {
-      return tGlobal('settings.errRange', {
-        min: f.min ?? '',
-        max: f.max ?? '',
-        unit: f.unit ? tpGlobal(f.unit) : '',
+      return tGlobal("settings.errRange", {
+        min: f.min ?? "",
+        max: f.max ?? "",
+        unit: f.unit ? tpGlobal(f.unit) : "",
       });
     }
     return undefined;
   }
-  if (f.kind === 'hours') {
+  if (f.kind === "hours") {
     const r = parseHours(String(raw));
     return r.ok ? undefined : r.error;
   }
-  if (f.kind === 'duration') {
-    return durationOk(f, raw) ? undefined : tGlobal('settings.errDuration');
+  if (f.kind === "duration") {
+    return durationOk(f, raw) ? undefined : tGlobal("settings.errDuration");
   }
-  if (f.kind === 'text' && /[\r\n\u0000-\u001f]/.test(String(raw))) {
-    return tGlobal('settings.errNoNewline');
+  if (f.kind === "text" && /[\r\n\u0000-\u001f]/.test(String(raw))) {
+    return tGlobal("settings.errNoNewline");
   }
-  if (f.kind === 'list' && /[\r\n\u0000-\u001f]/.test(String(raw))) {
-    return tGlobal('settings.errNoNewline');
+  if (f.kind === "list" && /[\r\n\u0000-\u001f]/.test(String(raw))) {
+    return tGlobal("settings.errNoNewline");
   }
-  if (f.kind === 'map') {
-    for (const line of String(raw).split('\n')) {
+  if (f.kind === "map") {
+    for (const line of String(raw).split("\n")) {
       if (!line.trim()) continue;
-      if (!line.includes('=')) return tGlobal('settings.errNoNewline');
+      if (!line.includes("=")) return tGlobal("settings.errNoNewline");
     }
   }
   return undefined;
@@ -1178,60 +1244,82 @@ function fieldError(f: Field, raw: FieldValue): string | undefined {
 function toWire(
   f: Field,
   raw: FieldValue,
-): {ok: true; value: boolean | number | number[] | string | string[] | Record<string, string>} | {ok: false; error: string} {
-  if (f.kind === 'hours') {
+):
+  | {
+      ok: true;
+      value:
+        | boolean
+        | number
+        | number[]
+        | string
+        | string[]
+        | Record<string, string>;
+    }
+  | { ok: false; error: string } {
+  if (f.kind === "hours") {
     const r = parseHours(String(raw));
-    return r.ok ? {ok: true, value: r.hours} : {ok: false, error: r.error ?? tGlobal('settings.errHourFormat')};
+    return r.ok
+      ? { ok: true, value: r.hours }
+      : { ok: false, error: r.error ?? tGlobal("settings.errHourFormat") };
   }
-  if (f.kind === 'duration') {
+  if (f.kind === "duration") {
     const t = String(raw).trim();
     return durationOk(f, t)
-      ? {ok: true, value: t}
-      : {ok: false, error: tGlobal('settings.errDuration')};
+      ? { ok: true, value: t }
+      : { ok: false, error: tGlobal("settings.errDuration") };
   }
-  if (f.kind === 'num') {
+  if (f.kind === "num") {
     const n = Number(raw);
-    if (!Number.isFinite(n)) return {ok: false, error: tGlobal('settings.errNumber')};
+    if (!Number.isFinite(n))
+      return { ok: false, error: tGlobal("settings.errNumber") };
     if (n < f.min || n > f.max) {
       return {
         ok: false,
-        error: tGlobal('settings.errRange', {
-          min: f.min ?? '',
-          max: f.max ?? '',
-          unit: f.unit ? tpGlobal(f.unit) : '',
+        error: tGlobal("settings.errRange", {
+          min: f.min ?? "",
+          max: f.max ?? "",
+          unit: f.unit ? tpGlobal(f.unit) : "",
         }),
       };
     }
-    return {ok: true, value: n};
+    return { ok: true, value: n };
   }
-  if (f.kind === 'select') {
+  if (f.kind === "select") {
     const v = String(raw);
     return f.options.some((o) => o.value === v)
-      ? {ok: true, value: v}
-      : {ok: false, error: tGlobal('settings.errEnum')};
+      ? { ok: true, value: v }
+      : { ok: false, error: tGlobal("settings.errEnum") };
   }
-  if (f.kind === 'text') {
+  if (f.kind === "text") {
     const t = String(raw).trim();
-    if (/[\r\n\u0000-\u001f]/.test(t)) return {ok: false, error: tGlobal('settings.errNoNewline')};
-    return {ok: true, value: t};
+    if (/[\r\n\u0000-\u001f]/.test(t))
+      return { ok: false, error: tGlobal("settings.errNoNewline") };
+    return { ok: true, value: t };
   }
-  if (f.kind === 'list') {
+  if (f.kind === "list") {
     const t = String(raw).trim();
-    if (/[\r\n\u0000-\u001f]/.test(t)) return {ok: false, error: tGlobal('settings.errNoNewline')};
-    return {ok: true, value: t.split(/[,，\s]+/).map((x) => x.trim()).filter(Boolean)};
+    if (/[\r\n\u0000-\u001f]/.test(t))
+      return { ok: false, error: tGlobal("settings.errNoNewline") };
+    return {
+      ok: true,
+      value: t
+        .split(/[,，\s]+/)
+        .map((x) => x.trim())
+        .filter(Boolean),
+    };
   }
-  if (f.kind === 'map') {
+  if (f.kind === "map") {
     const out: Record<string, string> = {};
-    for (const line of String(raw).split('\n')) {
+    for (const line of String(raw).split("\n")) {
       const t = line.trim();
       if (!t) continue;
-      const i = t.indexOf('=');
-      if (i <= 0) return {ok: false, error: tGlobal('settings.errNoNewline')};
+      const i = t.indexOf("=");
+      if (i <= 0) return { ok: false, error: tGlobal("settings.errNoNewline") };
       out[t.slice(0, i).trim()] = t.slice(i + 1).trim();
     }
-    return {ok: true, value: out};
+    return { ok: true, value: out };
   }
-  return {ok: true, value: raw};
+  return { ok: true, value: raw };
 }
 
 const FIELD_BY_KEY: Record<string, Field> = {};
@@ -1243,7 +1331,7 @@ for (const g of GROUPS) for (const f of g.fields) FIELD_BY_KEY[f.key] = f;
  * 目前只有 reasoning_as_content（思考兜底）：它在上游是根级布尔，塞进
  * features 段就等于写到错误路径、改了不生效。提交时必须提到顶层。
  */
-const TOP_LEVEL_KEYS = new Set(['reasoning_as_content']);
+const TOP_LEVEL_KEYS = new Set(["reasoning_as_content"]);
 
 /**
  * 设置页的外壳（批次 4 的 P1-2：7 个 Tab 变成可寻址子路由）。
@@ -1260,16 +1348,28 @@ const TOP_LEVEL_KEYS = new Set(['reasoning_as_content']);
  * 提到 context 里再发下去——那会把本仓库最复杂的一页整体拆开，风险远大于收益，
  * 而用户能看到的行为（可分享、可收藏、可后退、切 Tab 不重取数据）完全一样。
  */
-export default function SettingsLayout({children}: {children: React.ReactNode}) {
-  const {t, tp} = useI18n();
-  const {isAdmin} = useAuth();
-  const [liveListener, setLiveListener] = useState<{actual?: string; hot_switch?: boolean} | null>(null);
+export default function SettingsLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { t, tp } = useI18n();
+  const { isAdmin } = useAuth();
+  const [liveListener, setLiveListener] = useState<{
+    actual?: string;
+    hot_switch?: boolean;
+  } | null>(null);
   useEffect(() => {
     let alive = true;
-    upstreamApi.status().then((st) => {
-      if (alive) setLiveListener(st.listener ?? null);
-    }).catch(() => {});
-    return () => { alive = false; };
+    upstreamApi
+      .status()
+      .then((st) => {
+        if (alive) setLiveListener(st.listener ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
   /**
    * 当前 Tab 只由**路径**决定（`/settings/<tab>`）。
@@ -1278,7 +1378,8 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
    * `settingsTabFromPath` 认不出时回落到默认 Tab —— `/settings` 这一层由同级的
    * `page.tsx` 把地址换成规范路径，所以这里只是「换地址那一帧」的兜底。
    */
-  const tab: SettingsTab = settingsTabFromPath(usePathname()) ?? DEFAULT_SETTINGS_TAB;
+  const tab: SettingsTab =
+    settingsTabFromPath(usePathname()) ?? DEFAULT_SETTINGS_TAB;
 
   /**
    * 二级导航。顺序与图标取自原来的 `TabsList`（一处不差），只是每项从「一个
@@ -1289,19 +1390,19 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
    */
   // 只留图标：标签键搬到了 `@/lib/settings-tabs`（命令面板也要用同一份，
   // 留在外壳里就得在面板那边再抄一遍，漏抄一处不报错）。
-  const TAB_META: Record<SettingsTab, {icon: React.ReactNode}> = {
-    upstream: {icon: <Server className="h-3.5 w-3.5" />},
-    proxy: {icon: <Route className="h-3.5 w-3.5" />},
-    modelpolicy: {icon: <Eye className="h-3.5 w-3.5" />},
-    thinking: {icon: <Brain className="h-3.5 w-3.5" />},
-    models: {icon: <Shuffle className="h-3.5 w-3.5" />},
-    users: {icon: <Users className="h-3.5 w-3.5" />},
-    tokens: {icon: <KeyRound className="h-3.5 w-3.5" />},
-    system: {icon: <DownloadCloud className="h-3.5 w-3.5" />},
-    watchdog: {icon: <Radar className="h-3.5 w-3.5" />},
-    backup: {icon: <Database className="h-3.5 w-3.5" />},
-    changelog: {icon: <FileText className="h-3.5 w-3.5" />},
-    about: {icon: <Info className="h-3.5 w-3.5" />},
+  const TAB_META: Record<SettingsTab, { icon: React.ReactNode }> = {
+    upstream: { icon: <Server className="h-3.5 w-3.5" /> },
+    proxy: { icon: <Route className="h-3.5 w-3.5" /> },
+    modelpolicy: { icon: <Eye className="h-3.5 w-3.5" /> },
+    thinking: { icon: <Brain className="h-3.5 w-3.5" /> },
+    models: { icon: <Shuffle className="h-3.5 w-3.5" /> },
+    users: { icon: <Users className="h-3.5 w-3.5" /> },
+    tokens: { icon: <KeyRound className="h-3.5 w-3.5" /> },
+    system: { icon: <DownloadCloud className="h-3.5 w-3.5" /> },
+    watchdog: { icon: <Radar className="h-3.5 w-3.5" /> },
+    backup: { icon: <Database className="h-3.5 w-3.5" /> },
+    changelog: { icon: <FileText className="h-3.5 w-3.5" /> },
+    about: { icon: <Info className="h-3.5 w-3.5" /> },
   };
   const tabItems: SectionTabItem[] = SETTINGS_TABS.map((name) => ({
     href: settingsTabHref(name),
@@ -1322,11 +1423,14 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
    * `modelMap` / `users` 是配件（模型映射 Tab / 用户 Tab），与主数据同 hook 但
    * 各自独立成败：其中一个失败不该把另一个也判成失败。
    */
-  const {values, errors, isRefreshing, reload} = useAsyncAll({
-    cfg: () => settingsApi.upstream(),
-    modelMap: () => settingsApi.modelMap(),
-    users: () => settingsApi.users(),
-  }, []);
+  const { values, errors, isRefreshing, reload } = useAsyncAll(
+    {
+      cfg: () => settingsApi.upstream(),
+      modelMap: () => settingsApi.modelMap(),
+      users: () => settingsApi.users(),
+    },
+    [],
+  );
 
   /** 配置：null = 还没取到（首屏加载中，或它自己失败了）。**不要**用假默认值兜底 */
   const cfg: UpstreamConfig | null = values.cfg ?? null;
@@ -1338,14 +1442,18 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
    * 完全相反：「暂无管理用户」在这页等于告诉管理员「系统里一个账号都没有」，
    * 而实际可能只是这次没取到。宁可说「未取到」。
    */
-  const usersFailed = 'users' in errors;
+  const usersFailed = "users" in errors;
   /** 模型映射的乐观值：保存成功后、刷新落地前先显示新值（见 saveModelMap） */
-  const [optimisticMap, setOptimisticMap] = useState<Record<string, string> | null>(null);
-  const modelMap: Record<string, string> = optimisticMap ?? values.modelMap ?? {};
+  const [optimisticMap, setOptimisticMap] = useState<Record<
+    string,
+    string
+  > | null>(null);
+  const modelMap: Record<string, string> =
+    optimisticMap ?? values.modelMap ?? {};
 
   const [models, setModels] = useState<ModelInfo[]>([]);
   /** 模型列表来源：dynamic = 上游实时拉取，static = 上游内置回退表 */
-  const [modelSource, setModelSource] = useState<ModelSource>('unknown');
+  const [modelSource, setModelSource] = useState<ModelSource>("unknown");
   const [modelsLoading, setModelsLoading] = useState(false);
 
   /**
@@ -1394,22 +1502,26 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
   });
   /** 高级模式（直接编辑 JSON） */
   const [advanced, setAdvanced] = useState(false);
-  const [schedText, setSchedText] = useState('');
-  const [coolText, setCoolText] = useState('');
-  const [poolText, setPoolText] = useState('');
-  const [featText, setFeatText] = useState('');
-  const [sessText, setSessText] = useState('');
-  const [promptText, setPromptText] = useState('');
-  const [serverText, setServerText] = useState('');
-  const [upText, setUpText] = useState('');
-  const [globalText, setGlobalText] = useState('');
+  const [schedText, setSchedText] = useState("");
+  const [coolText, setCoolText] = useState("");
+  const [poolText, setPoolText] = useState("");
+  const [featText, setFeatText] = useState("");
+  const [sessText, setSessText] = useState("");
+  const [promptText, setPromptText] = useState("");
+  const [serverText, setServerText] = useState("");
+  const [upText, setUpText] = useState("");
+  const [globalText, setGlobalText] = useState("");
 
-  const [mapAlias, setMapAlias] = useState('');
-  const [mapTarget, setMapTarget] = useState('');
-  const [newUser, setNewUser] = useState({username: '', password: '', role: 'viewer'});
+  const [mapAlias, setMapAlias] = useState("");
+  const [mapTarget, setMapTarget] = useState("");
+  const [newUser, setNewUser] = useState({
+    username: "",
+    password: "",
+    role: "viewer",
+  });
   const [busy, setBusy] = useState(false);
   /** Upstash（Redis 持久化）表单 */
-  const [upstashForm, setUpstashForm] = useState({url: '', token: ''});
+  const [upstashForm, setUpstashForm] = useState({ url: "", token: "" });
   const [upstashBusy, setUpstashBusy] = useState(false);
 
   /**
@@ -1445,18 +1557,18 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
     };
     setForm(picked);
     original.current = {
-      schedule: {...picked.schedule},
-      prompt: {...picked.prompt},
-      cooldown: {...picked.cooldown},
-      pool: {...picked.pool},
-      features: {...picked.features},
-      session: {...picked.session},
-      server: {...picked.server},
-      upstream: {...picked.upstream},
-      global: {...picked.global},
-      admin: {...picked.admin},
-      modelpolicy: {...picked.modelpolicy},
-      thinking: {...picked.thinking},
+      schedule: { ...picked.schedule },
+      prompt: { ...picked.prompt },
+      cooldown: { ...picked.cooldown },
+      pool: { ...picked.pool },
+      features: { ...picked.features },
+      session: { ...picked.session },
+      server: { ...picked.server },
+      upstream: { ...picked.upstream },
+      global: { ...picked.global },
+      admin: { ...picked.admin },
+      modelpolicy: { ...picked.modelpolicy },
+      thinking: { ...picked.thinking },
     };
     setSchedText(JSON.stringify(cfg.schedule ?? {}, null, 2));
     setCoolText(JSON.stringify(cfg.cooldown ?? {}, null, 2));
@@ -1468,7 +1580,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
     setUpText(JSON.stringify(cfg.upstream ?? {}, null, 2));
     setGlobalText(JSON.stringify(cfg.global ?? {}, null, 2));
     // url 可回显；token 不回显明文，留空表示不修改
-    setUpstashForm({url: cfg.upstash?.url || '', token: ''});
+    setUpstashForm({ url: cfg.upstash?.url || "", token: "" });
   }, [cfg]);
 
   /**
@@ -1486,10 +1598,10 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
     try {
       const res = await upstreamApi.models();
       setModels(res.models || []);
-      setModelSource(res.source || 'unknown');
+      setModelSource(res.source || "unknown");
     } catch {
       setModels([]);
-      setModelSource('unknown');
+      setModelSource("unknown");
     } finally {
       if (!silent) setModelsLoading(false);
     }
@@ -1517,20 +1629,23 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
    * `saveUpstash` 仍无条件报「正在应用」—— 配置被上游拒绝并回滚时，用户看到的
    * 却是「已保存」，正是这次改动要消除的误导。
    */
-  function notifySaveResult(saved: UpstreamConfig | undefined, okTitle = t('settings.saved')) {
+  function notifySaveResult(
+    saved: UpstreamConfig | undefined,
+    okTitle = t("settings.saved"),
+  ) {
     if (saved?.reload_hint) {
-      notify.warn(t('settings.savedManualStep'), saved.reload_hint);
+      notify.warn(t("settings.savedManualStep"), saved.reload_hint);
     } else if (saved?.hot_applied) {
-      notify.ok(okTitle, t('settings.hotApplied'));
+      notify.ok(okTitle, t("settings.hotApplied"));
     } else {
-      notify.ok(okTitle, t('settings.applying'));
+      notify.ok(okTitle, t("settings.applying"));
     }
   }
 
   /** 保存 Upstash 配置（token 留空表示保持原值） */
   async function saveUpstash() {
     if (!upstashForm.url.trim()) {
-      notify.err(t('settings.upstashUrlRequired'));
+      notify.err(t("settings.upstashUrlRequired"));
       return;
     }
     setUpstashBusy(true);
@@ -1538,12 +1653,14 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
       const saved = await settingsApi.saveUpstream({
         upstash: {
           url: upstashForm.url.trim(),
-          ...(upstashForm.token.trim() ? {token: upstashForm.token.trim()} : {}),
+          ...(upstashForm.token.trim()
+            ? { token: upstashForm.token.trim() }
+            : {}),
         },
       });
-      notifySaveResult(saved, t('settings.upstashSaved'));
+      notifySaveResult(saved, t("settings.upstashSaved"));
       // （Upstash 属于上游外部依赖，改完无需重启上游容器）
-      setUpstashForm((f) => ({...f, token: ''}));
+      setUpstashForm((f) => ({ ...f, token: "" }));
       await reload();
     } catch (e) {
       notify.err(errText(e));
@@ -1553,7 +1670,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
   }
 
   function setField(group: Group, key: string, value: FieldValue) {
-    setForm((prev) => ({...prev, [group]: {...prev[group], [key]: value}}));
+    setForm((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }));
   }
 
   /** 是否有未保存的改动 */
@@ -1566,7 +1683,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
   /** 只提交改动过的字段，避免覆盖其他未展示的配置项 */
   async function saveGroup(group: Group) {
     const cur = form[group];
-    if (group === 'schedule') {
+    if (group === "schedule") {
       const error = scheduleDelayError(cur);
       if (error) {
         notify.err(tp(error));
@@ -1583,19 +1700,19 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
       if (!f) continue;
       const w = toWire(f, cur[k]);
       if (!w.ok) {
-        notify.err(t('settings.fieldInvalid', {label: tp(f.label)}), w.error);
+        notify.err(t("settings.fieldInvalid", { label: tp(f.label) }), w.error);
         return;
       }
       (TOP_LEVEL_KEYS.has(k) ? topPatch : patch)[k] = w.value;
     }
     if (!Object.keys(patch).length && !Object.keys(topPatch).length) {
-      notify.info(t('settings.noChanges'));
+      notify.info(t("settings.noChanges"));
       return;
     }
     setBusy(true);
     try {
       const def = GROUPS.find((g) => g.id === group);
-      const body: Record<string, unknown> = {...topPatch};
+      const body: Record<string, unknown> = { ...topPatch };
       // 段内有改动时才带该段：只改顶层键时不要顺手回写整段
       if (Object.keys(patch).length) body[def?.section ?? group] = patch;
       const saved = await settingsApi.saveUpstream(body);
@@ -1609,7 +1726,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
   }
 
   function resetGroup(group: Group) {
-    setForm((prev) => ({...prev, [group]: {...original.current[group]}}));
+    setForm((prev) => ({ ...prev, [group]: { ...original.current[group] } }));
   }
 
   /** 高级模式：直接保存 JSON（字段名即上游 config.json 的段名） */
@@ -1618,16 +1735,20 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
     try {
       parsed = JSON.parse(text);
     } catch {
-      notify.err(t('settings.jsonInvalid'));
+      notify.err(t("settings.jsonInvalid"));
       return;
     }
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      notify.err(t('settings.jsonNotObject'));
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      notify.err(t("settings.jsonNotObject"));
       return;
     }
     setBusy(true);
     try {
-      const saved = await settingsApi.saveUpstream({[field]: parsed});
+      const saved = await settingsApi.saveUpstream({ [field]: parsed });
       notifySaveResult(saved);
       await reload();
     } catch (e) {
@@ -1648,7 +1769,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
     setOptimisticMap(next);
     try {
       await settingsApi.saveModelMap(next);
-      notify.ok(t('settings.modelMapSaved'));
+      notify.ok(t("settings.modelMapSaved"));
       if (await reload()) setOptimisticMap(null);
     } catch (e) {
       setOptimisticMap(null);
@@ -1659,21 +1780,21 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
   const header = (
     <>
       <PageHeader
-        title={t('settings.title')}
-        description={t('settings.description')}
+        title={t("settings.title")}
+        description={t("settings.description")}
         actions={
           <Button
             variant="outline"
             size="sm"
             className="rounded-full"
-            title={t('settings.reloadTitle')}
+            title={t("settings.reloadTitle")}
             onClick={() => {
               reload();
               loadModels(false);
             }}
           >
             <RefreshCw />
-            {t('settings.reload')}
+            {t("settings.reload")}
           </Button>
         }
       />
@@ -1697,7 +1818,11 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
     return (
       <div className="flex flex-col gap-4 md:gap-6">
         {header}
-        {'cfg' in errors ? <LoadError variant="page" onRetry={reload} /> : <SettingsSkeleton />}
+        {"cfg" in errors ? (
+          <LoadError variant="page" onRetry={reload} />
+        ) : (
+          <SettingsSkeleton />
+        )}
         {/* children 在这个分支里也要渲染：`/settings` 的重定向挂在子路由的 page 上，
             少了它，「配置取不到」时地址就停在 `/settings` 不再规范化——于是用户
             刷新一次会再走一遍重定向，而「我现在在哪个 Tab」这件事变成**取决于
@@ -1734,10 +1859,14 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             <div className="flex items-start gap-2.5 rounded-[20px] border border-amber-500/30 bg-amber-500/10 p-4">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
               <div className="space-y-1">
-                <div className="text-xs font-medium">{t('settings.cfgUnreadable')}</div>
-                <div className="text-[11px] text-muted-foreground">{upstreamError}</div>
+                <div className="text-xs font-medium">
+                  {t("settings.cfgUnreadable")}
+                </div>
                 <div className="text-[11px] text-muted-foreground">
-                  <RichText text={t('settings.cfgUnreadableHint')} />
+                  {upstreamError}
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  <RichText text={t("settings.cfgUnreadableHint")} />
                 </div>
               </div>
             </div>
@@ -1746,33 +1875,71 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
           {/* 账号池概况 */}
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
             <div className="rounded-[20px] bg-muted px-3.5 py-3">
-              <div className="mb-2 text-sm font-medium">{t('settings.serviceInfo')}</div>
+              <div className="mb-2 text-sm font-medium">
+                {t("settings.serviceInfo")}
+              </div>
               <div className="space-y-1.5 text-xs">
-                {([
-                  // listen 可能是 ":7863"，也可能是 "127.0.0.1:9000" / "0.0.0.0:8080"：
-                  // 只有以冒号开头时才需要补主机名，否则会出现
-                  // "127.0.0.1127.0.0.1:9000" 这种拼接。
-                  ['listen', t('settings.infoListen'),
-                   liveListener?.actual
-                     || (cfg?.listen
-                       ? (cfg.listen.startsWith(':') ? `127.0.0.1${cfg.listen}` : cfg.listen)
-                       : '—')],
-                  ['listenerHot', '监听热切换',
-                   liveListener ? (liveListener.hot_switch ? '支持' : '不支持（需重启）') : '—'],
-                  ['apiKey', t('settings.infoApiKey'), cfg?.api_key_masked ? t('settings.infoApiKeySet') : '—'],
-                  ['authDir', t('settings.infoAuthDir'), cfg?.auth_dir || '—'],
-                ] as [string, string, string][]).map(([id, k, v]) => (
-                  <div key={id} className="flex items-center justify-between gap-3">
+                {(
+                  [
+                    // listen 可能是 ":7863"，也可能是 "127.0.0.1:9000" / "0.0.0.0:8080"：
+                    // 只有以冒号开头时才需要补主机名，否则会出现
+                    // "127.0.0.1127.0.0.1:9000" 这种拼接。
+                    [
+                      "listen",
+                      t("settings.infoListen"),
+                      liveListener?.actual ||
+                        (cfg?.listen
+                          ? cfg.listen.startsWith(":")
+                            ? `127.0.0.1${cfg.listen}`
+                            : cfg.listen
+                          : "—"),
+                    ],
+                    [
+                      "listenerHot",
+                      "监听热切换",
+                      liveListener
+                        ? liveListener.hot_switch
+                          ? "支持"
+                          : "不支持（需重启）"
+                        : "—",
+                    ],
+                    [
+                      "apiKey",
+                      t("settings.infoApiKey"),
+                      cfg?.api_key_masked ? t("settings.infoApiKeySet") : "—",
+                    ],
+                    [
+                      "authDir",
+                      t("settings.infoAuthDir"),
+                      cfg?.auth_dir || "—",
+                    ],
+                  ] as [string, string, string][]
+                ).map(([id, k, v]) => (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between gap-3"
+                  >
                     <span className="shrink-0 text-muted-foreground">{k}</span>
-                    <span className="min-w-0 flex-1 truncate text-right font-mono" title={v}>{v}</span>
-                    {id === 'authDir' && v !== '—' && (
-                      <CopyButton value={v} title={t('settings.copyAuthDir')} className="h-6 w-6" />
+                    <span
+                      className="min-w-0 flex-1 truncate text-right font-mono"
+                      title={v}
+                    >
+                      {v}
+                    </span>
+                    {id === "authDir" && v !== "—" && (
+                      <CopyButton
+                        value={v}
+                        title={t("settings.copyAuthDir")}
+                        className="h-6 w-6"
+                      />
                     )}
                   </div>
                 ))}
                 {cfg?.upstream_auth_dir && (
                   <div className="flex items-start justify-between gap-3">
-                    <span className="shrink-0 text-muted-foreground">{t('settings.upstreamDeclaredDir')}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {t("settings.upstreamDeclaredDir")}
+                    </span>
                     <span
                       className="min-w-0 flex-1 truncate text-right font-mono text-amber-600 dark:text-amber-400"
                       title={cfg.upstream_auth_dir}
@@ -1784,7 +1951,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
               </div>
               {cfg?.upstream_auth_dir && (
                 <p className="mt-2 text-[11px] leading-4 text-amber-600 dark:text-amber-400">
-                  {t('settings.authDirMismatch')}
+                  {t("settings.authDirMismatch")}
                 </p>
               )}
             </div>
@@ -1792,23 +1959,34 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             <div className="rounded-[20px] bg-muted px-3.5 py-3 lg:col-span-2">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="text-sm font-medium">{t('settings.modelsTitle')}</div>
-                  {modelSource === 'dynamic' && (
+                  <div className="text-sm font-medium">
+                    {t("settings.modelsTitle")}
+                  </div>
+                  {modelSource === "dynamic" && (
                     <span className="shrink-0 text-[11px] text-muted-foreground">
-                      {t('settings.modelsDynamic', {count: models.length, n: models.length})}
+                      {t("settings.modelsDynamic", {
+                        count: models.length,
+                        n: models.length,
+                      })}
                     </span>
                   )}
-                  {modelSource === 'static' && (
+                  {modelSource === "static" && (
                     <span
                       className="shrink-0 text-[11px] text-amber-600 dark:text-amber-400"
-                      title={t('settings.modelsStaticTitle')}
+                      title={t("settings.modelsStaticTitle")}
                     >
-                      {t('settings.modelsStatic', {count: models.length, n: models.length})}
+                      {t("settings.modelsStatic", {
+                        count: models.length,
+                        n: models.length,
+                      })}
                     </span>
                   )}
-                  {modelSource === 'unknown' && models.length > 0 && (
+                  {modelSource === "unknown" && models.length > 0 && (
                     <span className="shrink-0 text-[11px] text-muted-foreground">
-                      {t('settings.modelsCount', {count: models.length, n: models.length})}
+                      {t("settings.modelsCount", {
+                        count: models.length,
+                        n: models.length,
+                      })}
                     </span>
                   )}
                 </div>
@@ -1822,7 +2000,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   size="sm"
                   className="h-7 shrink-0 gap-1.5 text-[11px]"
                   disabled={modelsLoading}
-                  title={t('settings.refetchModelsTitle')}
+                  title={t("settings.refetchModelsTitle")}
                   onClick={() => loadModels(false)}
                 >
                   {modelsLoading ? (
@@ -1830,19 +2008,25 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   ) : (
                     <RefreshCw className="h-3.5 w-3.5" />
                   )}
-                  {t('models.refetch')}
+                  {t("models.refetch")}
                 </Button>
               </div>
               <div className="flex flex-wrap gap-1">
                 {models.length ? (
                   models.map((m) => (
-                    <Badge key={m.id} variant="secondary" className="rounded-full font-mono text-[10px]">
+                    <Badge
+                      key={m.id}
+                      variant="secondary"
+                      className="rounded-full font-mono text-[10px]"
+                    >
                       {m.id}
                     </Badge>
                   ))
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    {upstreamReady ? t('settings.modelsNotFetched') : t('settings.cfgNotReady')}
+                    {upstreamReady
+                      ? t("settings.modelsNotFetched")
+                      : t("settings.cfgNotReady")}
                   </span>
                 )}
               </div>
@@ -1852,10 +2036,10 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   并非本站少显示。上游自身还会缓存 1 小时。 */}
               {models.length > 0 && (
                 <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
-                  {modelSource === 'static' ? (
-                    <RichText text={t('settings.modelsStaticNote')} />
+                  {modelSource === "static" ? (
+                    <RichText text={t("settings.modelsStaticNote")} />
                   ) : (
-                    <RichText text={t('settings.modelsNote')} />
+                    <RichText text={t("settings.modelsNote")} />
                   )}
                 </p>
               )}
@@ -1867,19 +2051,26 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
               所以既没有保存按钮也不受「上游不可用」影响。 */}
           <div className="rounded-[20px] bg-muted px-3.5 py-3">
             <div className="mb-2.5">
-              <div className="text-sm font-medium">{t('settings.displayTitle')}</div>
-              <RichText className="text-[11px] text-muted-foreground" text={t('settings.displayDesc')} />
+              <div className="text-sm font-medium">
+                {t("settings.displayTitle")}
+              </div>
+              <RichText
+                className="text-[11px] text-muted-foreground"
+                text={t("settings.displayDesc")}
+              />
             </div>
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-background/60 px-3 py-2">
               <div className="min-w-0">
-                <div className="text-xs font-medium">{t('settings.expiryDailyLabel')}</div>
+                <div className="text-xs font-medium">
+                  {t("settings.expiryDailyLabel")}
+                </div>
                 <RichText
                   className="mt-0.5 block text-[11px] leading-4 text-muted-foreground"
-                  text={t('settings.expiryDailyDesc')}
+                  text={t("settings.expiryDailyDesc")}
                 />
               </div>
               <Switch
-                aria-label={t('settings.expiryDailyLabel')}
+                aria-label={t("settings.expiryDailyLabel")}
                 checked={expiryDaily}
                 onCheckedChange={(v) => {
                   setExpiryDaily(v);
@@ -1898,7 +2089,10 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   <div>
                     <div className="text-sm font-medium">{tp(g.title)}</div>
                     {/* 分组说明里带加粗强调（如「只对国内版账号生效」），走 RichText 渲染 */}
-                    <RichText className="text-[11px] text-muted-foreground" text={tp(g.desc)} />
+                    <RichText
+                      className="text-[11px] text-muted-foreground"
+                      text={tp(g.desc)}
+                    />
                   </div>
                   <div className="flex items-center gap-2">
                     {dirty && (
@@ -1910,18 +2104,18 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                         onClick={() => resetGroup(g.id)}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        {t('settings.revert')}
+                        {t("settings.revert")}
                       </Button>
                     )}
                     <Button
                       size="sm"
-                      variant={dirty ? 'default' : 'outline'}
+                      variant={dirty ? "default" : "outline"}
                       className="rounded-full"
                       disabled={!isAdmin || busy || !upstreamReady}
                       onClick={() => saveGroup(g.id)}
                     >
                       <Save className="h-3.5 w-3.5" />
-                      {t('common.save')}
+                      {t("common.save")}
                     </Button>
                   </div>
                 </div>
@@ -1930,31 +2124,35 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                 <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-2">
                   {g.fields.map((f) => {
                     const err = fieldError(f, form[g.id][f.key]);
-                    const caution = 'caution' in f ? f.caution : undefined;
+                    const caution = "caution" in f ? f.caution : undefined;
                     return (
                       <div
                         key={f.key}
                         className="flex items-center justify-between gap-3 rounded-2xl bg-background/60 px-3 py-2"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-medium">{tp(f.label)}</div>
+                          <div className="text-xs font-medium">
+                            {tp(f.label)}
+                          </div>
                           <RichText
                             className="mt-0.5 block text-[11px] leading-4 text-muted-foreground"
                             text={tp(f.desc)}
                           />
-                          {f.kind !== 'bool' && err && (
-                            <div className="mt-0.5 text-[10px] leading-3 text-destructive">{err}</div>
+                          {f.kind !== "bool" && err && (
+                            <div className="mt-0.5 text-[10px] leading-3 text-destructive">
+                              {err}
+                            </div>
                           )}
                         </div>
 
-                        {f.kind === 'bool' ? (
+                        {f.kind === "bool" ? (
                           <Switch
                             aria-label={tp(f.label)}
                             checked={!!form[g.id][f.key]}
                             disabled={!isAdmin || !upstreamReady}
                             onCheckedChange={(v) => setField(g.id, f.key, v)}
                           />
-                        ) : f.kind === 'num' ? (
+                        ) : f.kind === "num" ? (
                           <div className="flex shrink-0 items-center gap-1.5">
                             <Input
                               type="number"
@@ -1965,56 +2163,75 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                               disabled={!isAdmin || !upstreamReady}
                               onChange={(e) => {
                                 const n = Number(e.target.value);
-                                setField(g.id, f.key, Number.isFinite(n) ? n : f.def);
+                                setField(
+                                  g.id,
+                                  f.key,
+                                  Number.isFinite(n) ? n : f.def,
+                                );
                               }}
                               className={
-                                'h-8 w-20 bg-background text-right tabular-nums' +
-                                (err ? ' border-destructive' : '')
+                                "h-8 w-20 bg-background text-right tabular-nums" +
+                                (err ? " border-destructive" : "")
                               }
                             />
                             {f.unit && (
-                              <span className="w-8 text-[11px] text-muted-foreground">{tp(f.unit)}</span>
+                              <span className="w-8 text-[11px] text-muted-foreground">
+                                {tp(f.unit)}
+                              </span>
                             )}
                           </div>
-                        ) : f.kind === 'select' ? (
+                        ) : f.kind === "select" ? (
                           <Select
                             value={String(form[g.id][f.key] ?? f.def)}
                             disabled={!isAdmin || !upstreamReady}
                             onValueChange={(v) => setField(g.id, f.key, v)}
                           >
-                            <SelectTrigger className="h-8 w-[168px] shrink-0 bg-background text-xs" aria-label={tp(f.label)}>
+                            <SelectTrigger
+                              className="h-8 w-[168px] shrink-0 bg-background text-xs"
+                              aria-label={tp(f.label)}
+                            >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                               {f.options.map((o) => (
-                                <SelectItem key={o.value} value={o.value} className="text-xs">
+                                <SelectItem
+                                  key={o.value}
+                                  value={o.value}
+                                  className="text-xs"
+                                >
                                   {tp(o.label)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                        ) : f.kind === 'text' ? (
+                        ) : f.kind === "text" ? (
                           <Input
-                            value={String(form[g.id][f.key] ?? '')}
+                            value={String(form[g.id][f.key] ?? "")}
                             disabled={!isAdmin || !upstreamReady}
-                            placeholder={f.placeholder ? tp(f.placeholder) : undefined}
-                            onChange={(e) => setField(g.id, f.key, e.target.value)}
+                            placeholder={
+                              f.placeholder ? tp(f.placeholder) : undefined
+                            }
+                            onChange={(e) =>
+                              setField(g.id, f.key, e.target.value)
+                            }
                             className={
-                              'h-8 shrink-0 bg-background text-xs ' +
-                              (caution ? 'w-56' : 'w-40') +
-                              (err ? ' border-destructive' : '')
+                              "h-8 shrink-0 bg-background text-xs " +
+                              (caution ? "w-56" : "w-40") +
+                              (err ? " border-destructive" : "")
                             }
                           />
                         ) : (
                           <Input
-                            value={String(form[g.id][f.key] ?? '')}
+                            value={String(form[g.id][f.key] ?? "")}
                             disabled={!isAdmin || !upstreamReady}
-                            placeholder={f.kind === 'hours' ? '9, 21' : '600s'}
-                            onChange={(e) => setField(g.id, f.key, e.target.value)}
+                            placeholder={f.kind === "hours" ? "9, 21" : "600s"}
+                            onChange={(e) =>
+                              setField(g.id, f.key, e.target.value)
+                            }
                             className={
-                              'h-8 shrink-0 bg-background text-right tabular-nums ' +
-                              (f.kind === 'hours' ? 'w-32' : 'w-24') +
-                              (err ? ' border-destructive' : '')
+                              "h-8 shrink-0 bg-background text-right tabular-nums " +
+                              (f.kind === "hours" ? "w-32" : "w-24") +
+                              (err ? " border-destructive" : "")
                             }
                           />
                         )}
@@ -2024,10 +2241,10 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                 </div>
 
                 {/* 危险项警示：填错会导致上游启动失败，单独占一行说明 */}
-                {g.fields.some((f) => 'caution' in f && f.caution) && (
+                {g.fields.some((f) => "caution" in f && f.caution) && (
                   <div className="mt-1.5 space-y-1">
                     {g.fields.map((f) =>
-                      'caution' in f && f.caution ? (
+                      "caution" in f && f.caution ? (
                         <div
                           key={f.key}
                           className="flex items-start gap-1.5 rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] leading-4 text-amber-600 dark:text-amber-400"
@@ -2041,7 +2258,9 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                 )}
 
                 {!isAdmin && (
-                  <p className="mt-2 text-[11px] text-muted-foreground">{t('settings.readonlyNote')}</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    {t("settings.readonlyNote")}
+                  </p>
                 )}
               </div>
             );
@@ -2052,21 +2271,27 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2 text-sm font-medium">
-                  {t('settings.upstashTitle')}
+                  {t("settings.upstashTitle")}
                   {upstashConfigured ? (
-                    <Badge variant="secondary" className="rounded-full text-emerald-600 dark:text-emerald-400">
-                      {t('settings.upstashConfigured')}
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full text-emerald-600 dark:text-emerald-400"
+                    >
+                      {t("settings.upstashConfigured")}
                     </Badge>
                   ) : (
-                    <Badge variant="secondary" className="rounded-full text-muted-foreground">
-                      {t('settings.upstashNotConfigured')}
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full text-muted-foreground"
+                    >
+                      {t("settings.upstashNotConfigured")}
                     </Badge>
                   )}
                 </div>
                 <div className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
                   {upstashConfigured
-                    ? t('settings.upstashDescOn')
-                    : t('settings.upstashDescOff')}
+                    ? t("settings.upstashDescOn")
+                    : t("settings.upstashDescOff")}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -2078,8 +2303,14 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   onClick={async () => {
                     setUpstashBusy(true);
                     try {
-                      const r = await settingsApi.testUpstash(upstashForm.url, upstashForm.token || undefined);
-                      (r.ok ? notify.ok : notify.err)(r.message, r.ok ? t('settings.upstashOk') : undefined);
+                      const r = await settingsApi.testUpstash(
+                        upstashForm.url,
+                        upstashForm.token || undefined,
+                      );
+                      (r.ok ? notify.ok : notify.err)(
+                        r.message,
+                        r.ok ? t("settings.upstashOk") : undefined,
+                      );
                     } catch (e) {
                       notify.err(errText(e));
                     } finally {
@@ -2087,8 +2318,12 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                     }
                   }}
                 >
-                  {upstashBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
-                  {t('settings.testConnection')}
+                  {upstashBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PlugZap className="h-3.5 w-3.5" />
+                  )}
+                  {t("settings.testConnection")}
                 </Button>
                 <Button
                   size="sm"
@@ -2097,43 +2332,53 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   onClick={saveUpstash}
                 >
                   <Save className="h-3.5 w-3.5" />
-                  {t('common.save')}
+                  {t("common.save")}
                 </Button>
               </div>
             </div>
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">{t('settings.upstashUrl')}</Label>
+                <Label className="text-[11px] text-muted-foreground">
+                  {t("settings.upstashUrl")}
+                </Label>
                 <Input
                   value={upstashForm.url}
                   disabled={!isAdmin || !upstreamReady}
-                  onChange={(e) => setUpstashForm({...upstashForm, url: e.target.value})}
+                  onChange={(e) =>
+                    setUpstashForm({ ...upstashForm, url: e.target.value })
+                  }
                   placeholder="https://xxx-12345.upstash.io"
                   className="bg-background font-mono text-xs"
                 />
                 <div className="text-[11px] text-muted-foreground">
-                  {t('settings.upstashUrlHint')}
+                  {t("settings.upstashUrlHint")}
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">Upstash Token</Label>
+                <Label className="text-[11px] text-muted-foreground">
+                  Upstash Token
+                </Label>
                 <Input
                   type="password"
                   value={upstashForm.token}
                   disabled={!isAdmin || !upstreamReady}
-                  onChange={(e) => setUpstashForm({...upstashForm, token: e.target.value})}
+                  onChange={(e) =>
+                    setUpstashForm({ ...upstashForm, token: e.target.value })
+                  }
                   placeholder={
                     cfg?.upstash?.has_token
-                      ? t('settings.upstashTokenSaved', {masked: cfg.upstash.token_masked})
-                      : t('settings.upstashTokenPlaceholder')
+                      ? t("settings.upstashTokenSaved", {
+                          masked: cfg.upstash.token_masked,
+                        })
+                      : t("settings.upstashTokenPlaceholder")
                   }
                   className="bg-background font-mono text-xs"
                 />
                 <div className="text-[11px] text-muted-foreground">
                   {cfg?.upstash?.has_token
-                    ? t('settings.upstashTokenHintSaved')
-                    : t('settings.upstashTokenHint')}
+                    ? t("settings.upstashTokenHintSaved")
+                    : t("settings.upstashTokenHint")}
                 </div>
               </div>
             </div>
@@ -2141,16 +2386,18 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {upstashConfigured && (
                 <ConfirmDialog
-                  title={t('settings.upstashClearTitle')}
-                  description={t('settings.upstashClearDesc')}
-                  confirmText={t('settings.clearConfig')}
+                  title={t("settings.upstashClearTitle")}
+                  description={t("settings.upstashClearDesc")}
+                  confirmText={t("settings.clearConfig")}
                   destructive
                   onConfirm={async () => {
                     setUpstashBusy(true);
                     try {
-                      const saved = await settingsApi.saveUpstream({upstash: {clear: true}});
-                      setUpstashForm({url: '', token: ''});
-                      notifySaveResult(saved, t('settings.upstashCleared'));
+                      const saved = await settingsApi.saveUpstream({
+                        upstash: { clear: true },
+                      });
+                      setUpstashForm({ url: "", token: "" });
+                      notifySaveResult(saved, t("settings.upstashCleared"));
                       await reload();
                     } catch (e) {
                       notify.err(errText(e));
@@ -2159,16 +2406,21 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                     }
                   }}
                   trigger={
-                    <Button size="sm" variant="ghost" className="rounded-full text-red-500" disabled={!isAdmin || upstashBusy}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-full text-red-500"
+                      disabled={!isAdmin || upstashBusy}
+                    >
                       <Trash2 className="h-3.5 w-3.5" />
-                      {t('settings.clearConfig')}
+                      {t("settings.clearConfig")}
                     </Button>
                   }
                 />
               )}
             </div>
             <div className="mt-2 text-[11px] leading-4 text-muted-foreground">
-              {t('settings.upstashFooter')}
+              {t("settings.upstashFooter")}
             </div>
           </div>
 
@@ -2180,13 +2432,18 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
               className="flex w-full items-center justify-between gap-2 text-left"
             >
               <div>
-                <div className="text-sm font-medium">{t('settings.advanced')}</div>
+                <div className="text-sm font-medium">
+                  {t("settings.advanced")}
+                </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {t('settings.advancedDesc')}
+                  {t("settings.advancedDesc")}
                 </div>
               </div>
               <ChevronDown
-                className={'h-4 w-4 shrink-0 text-muted-foreground transition-transform ' + (advanced ? 'rotate-180' : '')}
+                className={
+                  "h-4 w-4 shrink-0 text-muted-foreground transition-transform " +
+                  (advanced ? "rotate-180" : "")
+                }
               />
             </button>
 
@@ -2194,128 +2451,152 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="font-mono text-[11px] text-muted-foreground">schedule</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      schedule
+                    </div>
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-7 rounded-full text-[11px]"
                       disabled={!isAdmin || busy || !upstreamReady}
-                      onClick={() => saveJson('schedule', schedText)}
+                      onClick={() => saveJson("schedule", schedText)}
                     >
-                      {t('common.save')}
+                      {t("common.save")}
                     </Button>
                   </div>
                   <Textarea
                     rows={8}
                     spellCheck={false}
                     disabled={!isAdmin || !upstreamReady}
-                    value={upstreamReady ? schedText : ''}
-                    placeholder={upstreamReady ? undefined : t('settings.cfgNotLoaded')}
+                    value={upstreamReady ? schedText : ""}
+                    placeholder={
+                      upstreamReady ? undefined : t("settings.cfgNotLoaded")
+                    }
                     onChange={(e) => setSchedText(e.target.value)}
                     className="bg-background font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="font-mono text-[11px] text-muted-foreground">cooldown</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      cooldown
+                    </div>
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-7 rounded-full text-[11px]"
                       disabled={!isAdmin || busy || !upstreamReady}
-                      onClick={() => saveJson('cooldown', coolText)}
+                      onClick={() => saveJson("cooldown", coolText)}
                     >
-                      {t('common.save')}
+                      {t("common.save")}
                     </Button>
                   </div>
                   <Textarea
                     rows={8}
                     spellCheck={false}
                     disabled={!isAdmin || !upstreamReady}
-                    value={upstreamReady ? coolText : ''}
-                    placeholder={upstreamReady ? undefined : t('settings.cfgNotLoaded')}
+                    value={upstreamReady ? coolText : ""}
+                    placeholder={
+                      upstreamReady ? undefined : t("settings.cfgNotLoaded")
+                    }
                     onChange={(e) => setCoolText(e.target.value)}
                     className="bg-background font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="font-mono text-[11px] text-muted-foreground">features</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      features
+                    </div>
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-7 rounded-full text-[11px]"
                       disabled={!isAdmin || busy || !upstreamReady}
-                      onClick={() => saveJson('features', featText)}
+                      onClick={() => saveJson("features", featText)}
                     >
-                      {t('common.save')}
+                      {t("common.save")}
                     </Button>
                   </div>
                   <Textarea
                     rows={8}
                     spellCheck={false}
                     disabled={!isAdmin || !upstreamReady}
-                    value={upstreamReady ? featText : ''}
-                    placeholder={upstreamReady ? undefined : t('settings.cfgNotLoaded')}
+                    value={upstreamReady ? featText : ""}
+                    placeholder={
+                      upstreamReady ? undefined : t("settings.cfgNotLoaded")
+                    }
                     onChange={(e) => setFeatText(e.target.value)}
                     className="bg-background font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="font-mono text-[11px] text-muted-foreground">session_sticky</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      session_sticky
+                    </div>
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-7 rounded-full text-[11px]"
                       disabled={!isAdmin || busy || !upstreamReady}
-                      onClick={() => saveJson('session_sticky', sessText)}
+                      onClick={() => saveJson("session_sticky", sessText)}
                     >
-                      {t('common.save')}
+                      {t("common.save")}
                     </Button>
                   </div>
                   <Textarea
                     rows={8}
                     spellCheck={false}
                     disabled={!isAdmin || !upstreamReady}
-                    value={upstreamReady ? sessText : ''}
-                    placeholder={upstreamReady ? undefined : t('settings.cfgNotLoaded')}
+                    value={upstreamReady ? sessText : ""}
+                    placeholder={
+                      upstreamReady ? undefined : t("settings.cfgNotLoaded")
+                    }
                     onChange={(e) => setSessText(e.target.value)}
                     className="bg-background font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="font-mono text-[11px] text-muted-foreground">pool</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      pool
+                    </div>
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-7 rounded-full text-[11px]"
                       disabled={!isAdmin || busy || !upstreamReady}
-                      onClick={() => saveJson('pool', poolText)}
+                      onClick={() => saveJson("pool", poolText)}
                     >
-                      {t('common.save')}
+                      {t("common.save")}
                     </Button>
                   </div>
                   <Textarea
                     rows={8}
                     spellCheck={false}
                     disabled={!isAdmin || !upstreamReady}
-                    value={upstreamReady ? poolText : ''}
-                    placeholder={upstreamReady ? undefined : t('settings.cfgNotLoaded')}
+                    value={upstreamReady ? poolText : ""}
+                    placeholder={
+                      upstreamReady ? undefined : t("settings.cfgNotLoaded")
+                    }
                     onChange={(e) => setPoolText(e.target.value)}
                     className="bg-background font-mono text-xs"
                   />
                 </div>
-                {([
-                  ['prompt', promptText, setPromptText],
-                  ['server', serverText, setServerText],
-                  ['upstream', upText, setUpText],
-                  ['global', globalText, setGlobalText],
-                ] as const).map(([name, val, setter]) => (
+                {(
+                  [
+                    ["prompt", promptText, setPromptText],
+                    ["server", serverText, setServerText],
+                    ["upstream", upText, setUpText],
+                    ["global", globalText, setGlobalText],
+                  ] as const
+                ).map(([name, val, setter]) => (
                   <div key={name} className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <div className="font-mono text-[11px] text-muted-foreground">{name}</div>
+                      <div className="font-mono text-[11px] text-muted-foreground">
+                        {name}
+                      </div>
                       <Button
                         size="sm"
                         variant="outline"
@@ -2323,15 +2604,17 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                         disabled={!isAdmin || busy || !upstreamReady}
                         onClick={() => saveJson(name, val)}
                       >
-                        {t('common.save')}
+                        {t("common.save")}
                       </Button>
                     </div>
                     <Textarea
                       rows={8}
                       spellCheck={false}
                       disabled={!isAdmin || !upstreamReady}
-                      value={upstreamReady ? val : ''}
-                      placeholder={upstreamReady ? undefined : t('settings.cfgNotLoaded')}
+                      value={upstreamReady ? val : ""}
+                      placeholder={
+                        upstreamReady ? undefined : t("settings.cfgNotLoaded")
+                      }
                       onChange={(e) => setter(e.target.value)}
                       className="bg-background font-mono text-xs"
                     />
@@ -2349,22 +2632,45 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
               （项目把它钉死为 10 项，改数量要同步路线图与 CHANGELOG），不值得。 */}
           <PricingPanel />
           <div className="rounded-[20px] bg-muted p-4">
-            <div className="mb-1 text-sm font-medium">{t('settings.mapNewAlias')}</div>
+            <div className="mb-1 text-sm font-medium">
+              {t("settings.mapNewAlias")}
+            </div>
             <div className="mb-3 text-[11px] text-muted-foreground">
-              <RichText text={t('settings.mapNewAliasDesc')} />
+              <RichText text={t("settings.mapNewAliasDesc")} />
             </div>
             <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
               <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">{t('settings.mapAlias')}</Label>
-                <Input value={mapAlias} onChange={(e) => setMapAlias(e.target.value)} placeholder="gpt-4o-mini" className="bg-background" disabled={!isAdmin} />
+                <Label className="text-[11px] text-muted-foreground">
+                  {t("settings.mapAlias")}
+                </Label>
+                <Input
+                  value={mapAlias}
+                  onChange={(e) => setMapAlias(e.target.value)}
+                  placeholder="gpt-4o-mini"
+                  className="bg-background"
+                  disabled={!isAdmin}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">{t('settings.mapTarget')}</Label>
-                <Select value={mapTarget} onValueChange={setMapTarget} disabled={!isAdmin}>
-                  <SelectTrigger className="bg-background" aria-label={t('settings.mapTarget')}><SelectValue placeholder={t('chat.selectModel')} /></SelectTrigger>
+                <Label className="text-[11px] text-muted-foreground">
+                  {t("settings.mapTarget")}
+                </Label>
+                <Select
+                  value={mapTarget}
+                  onValueChange={setMapTarget}
+                  disabled={!isAdmin}
+                >
+                  <SelectTrigger
+                    className="bg-background"
+                    aria-label={t("settings.mapTarget")}
+                  >
+                    <SelectValue placeholder={t("chat.selectModel")} />
+                  </SelectTrigger>
                   <SelectContent>
                     {models.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>{m.id}</SelectItem>
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.id}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -2374,13 +2680,13 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   className="rounded-full"
                   disabled={!isAdmin || !mapAlias.trim() || !mapTarget}
                   onClick={() => {
-                    saveModelMap({...modelMap, [mapAlias.trim()]: mapTarget});
-                    setMapAlias('');
-                    setMapTarget('');
+                    saveModelMap({ ...modelMap, [mapAlias.trim()]: mapTarget });
+                    setMapAlias("");
+                    setMapTarget("");
                   }}
                 >
                   <Plus />
-                  {t('settings.mapAdd')}
+                  {t("settings.mapAdd")}
                 </Button>
               </div>
             </div>
@@ -2390,9 +2696,17 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             <Table>
               <TableHeader>
                 <TableRow className="border-b border-border/60 hover:bg-transparent">
-                  <TableHead className="pl-4 text-[11px] text-muted-foreground">{t('settings.mapAlias')}</TableHead>
-                  <TableHead className="text-[11px] text-muted-foreground">{t('settings.mapTarget')}</TableHead>
-                  {isAdmin && <TableHead className="pr-4 text-right text-[11px] text-muted-foreground">{t('accounts.colActions')}</TableHead>}
+                  <TableHead className="pl-4 text-[11px] text-muted-foreground">
+                    {t("settings.mapAlias")}
+                  </TableHead>
+                  <TableHead className="text-[11px] text-muted-foreground">
+                    {t("settings.mapTarget")}
+                  </TableHead>
+                  {isAdmin && (
+                    <TableHead className="pr-4 text-right text-[11px] text-muted-foreground">
+                      {t("accounts.colActions")}
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -2400,10 +2714,10 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   <TableRow key={alias} className="border-b border-border/40">
                     <TableCell className="pl-4 font-mono text-xs">
                       {/* 兜底那条（键为 `*`）直接显示成「兜底模型」，别让用户去记星号 */}
-                      {alias === '*' ? (
+                      {alias === "*" ? (
                         <span className="flex items-center gap-1.5">
                           <span className="font-sans text-[11px] font-medium">
-                            {t('settings.mapFallbackRow')}
+                            {t("settings.mapFallbackRow")}
                           </span>
                           <code className="text-muted-foreground">*</code>
                         </span>
@@ -2411,7 +2725,9 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                         alias
                       )}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{target}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {target}
+                    </TableCell>
                     {isAdmin && (
                       <TableCell className="pr-4 text-right">
                         <Button
@@ -2419,7 +2735,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                           size="icon"
                           className="h-7 w-7 rounded-md text-red-500 hover:text-red-600"
                           onClick={() => {
-                            const next = {...modelMap};
+                            const next = { ...modelMap };
                             delete next[alias];
                             saveModelMap(next);
                           }}
@@ -2434,7 +2750,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             </Table>
             {!Object.keys(modelMap).length && (
               <div className="py-10 text-center text-xs text-muted-foreground">
-                {t('settings.mapEmpty')}
+                {t("settings.mapEmpty")}
               </div>
             )}
           </div>
@@ -2446,26 +2762,59 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
         <TabsContent value="users" className="mt-4 space-y-4">
           {isAdmin && (
             <div className="rounded-[20px] bg-muted p-4">
-              <div className="mb-1 text-sm font-medium">{t('settings.usersNew')}</div>
+              <div className="mb-1 text-sm font-medium">
+                {t("settings.usersNew")}
+              </div>
               <div className="mb-3 text-[11px] text-muted-foreground">
-                {t('settings.usersNewDesc')}
+                {t("settings.usersNewDesc")}
               </div>
               <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">{t('login.username')}</Label>
-                  <Input value={newUser.username} onChange={(e) => setNewUser({...newUser, username: e.target.value})} className="bg-background" />
+                  <Label className="text-[11px] text-muted-foreground">
+                    {t("login.username")}
+                  </Label>
+                  <Input
+                    value={newUser.username}
+                    onChange={(e) =>
+                      setNewUser({ ...newUser, username: e.target.value })
+                    }
+                    className="bg-background"
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">{t('login.password')}</Label>
-                  <Input type="password" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} className="bg-background" />
+                  <Label className="text-[11px] text-muted-foreground">
+                    {t("login.password")}
+                  </Label>
+                  <Input
+                    type="password"
+                    value={newUser.password}
+                    onChange={(e) =>
+                      setNewUser({ ...newUser, password: e.target.value })
+                    }
+                    className="bg-background"
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">{t('settings.usersRole')}</Label>
-                  <Select value={newUser.role} onValueChange={(v) => setNewUser({...newUser, role: v})}>
-                    <SelectTrigger className="bg-background" aria-label={t('settings.usersRole')}><SelectValue /></SelectTrigger>
+                  <Label className="text-[11px] text-muted-foreground">
+                    {t("settings.usersRole")}
+                  </Label>
+                  <Select
+                    value={newUser.role}
+                    onValueChange={(v) => setNewUser({ ...newUser, role: v })}
+                  >
+                    <SelectTrigger
+                      className="bg-background"
+                      aria-label={t("settings.usersRole")}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="admin">{t('settings.roleAdmin')}</SelectItem>
-                      <SelectItem value="viewer">{t('settings.roleViewer')}</SelectItem>
+                      <SelectItem value="admin">
+                        {t("settings.roleAdmin")}
+                      </SelectItem>
+                      <SelectItem value="viewer">
+                        {t("settings.roleViewer")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2474,14 +2823,18 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   disabled={busy}
                   onClick={async () => {
                     if (!newUser.username.trim() || !newUser.password) {
-                      notify.err(t('settings.usersRequired'));
+                      notify.err(t("settings.usersRequired"));
                       return;
                     }
                     setBusy(true);
                     try {
                       await settingsApi.addUser(newUser);
-                      notify.ok(t('settings.usersCreated'));
-                      setNewUser({username: '', password: '', role: 'viewer'});
+                      notify.ok(t("settings.usersCreated"));
+                      setNewUser({
+                        username: "",
+                        password: "",
+                        role: "viewer",
+                      });
                       reload();
                     } catch (e) {
                       notify.err(errText(e));
@@ -2491,7 +2844,7 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                   }}
                 >
                   <Plus />
-                  {t('keys.create')}
+                  {t("keys.create")}
                 </Button>
               </div>
             </div>
@@ -2501,18 +2854,33 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             <Table>
               <TableHeader>
                 <TableRow className="border-b border-border/60 hover:bg-transparent">
-                  <TableHead className="pl-4 text-[11px] text-muted-foreground">{t('login.username')}</TableHead>
-                  <TableHead className="text-[11px] text-muted-foreground">{t('settings.usersRole')}</TableHead>
-                  {isAdmin && <TableHead className="pr-4 text-right text-[11px] text-muted-foreground">{t('accounts.colActions')}</TableHead>}
+                  <TableHead className="pl-4 text-[11px] text-muted-foreground">
+                    {t("login.username")}
+                  </TableHead>
+                  <TableHead className="text-[11px] text-muted-foreground">
+                    {t("settings.usersRole")}
+                  </TableHead>
+                  {isAdmin && (
+                    <TableHead className="pr-4 text-right text-[11px] text-muted-foreground">
+                      {t("accounts.colActions")}
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users.map((u) => (
-                  <TableRow key={u.username} className="border-b border-border/40">
-                    <TableCell className="pl-4 text-sm font-medium">{u.username}</TableCell>
+                  <TableRow
+                    key={u.username}
+                    className="border-b border-border/40"
+                  >
+                    <TableCell className="pl-4 text-sm font-medium">
+                      {u.username}
+                    </TableCell>
                     <TableCell>
                       <Badge variant="secondary" className="rounded-full">
-                        {u.role === 'admin' ? t('profile.roleAdmin') : t('profile.roleViewer')}
+                        {u.role === "admin"
+                          ? t("profile.roleAdmin")
+                          : t("profile.roleViewer")}
                       </Badge>
                     </TableCell>
                     {isAdmin && (
@@ -2524,27 +2892,37 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
                           <ResetPasswordDialog
                             username={u.username}
                             trigger={
-                              <Button variant="ghost" size="sm" className="h-7 rounded-full text-xs">
-                                {t('settings.resetPassword')}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 rounded-full text-xs"
+                              >
+                                {t("settings.resetPassword")}
                               </Button>
                             }
                           />
                           <ConfirmDialog
-                            title={t('settings.deleteUserTitle', {name: u.username})}
-                            description={t('settings.deleteUserDesc')}
-                            confirmText={t('keys.delete')}
+                            title={t("settings.deleteUserTitle", {
+                              name: u.username,
+                            })}
+                            description={t("settings.deleteUserDesc")}
+                            confirmText={t("keys.delete")}
                             destructive
                             onConfirm={async () => {
                               try {
                                 await settingsApi.removeUser(u.username);
-                                notify.ok(t('keys.deleted'));
+                                notify.ok(t("keys.deleted"));
                                 reload();
                               } catch (e) {
                                 notify.err(errText(e));
                               }
                             }}
                             trigger={
-                              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-red-500 hover:text-red-600">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 rounded-md text-red-500 hover:text-red-600"
+                              >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             }
@@ -2559,18 +2937,20 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
             {/* 取不到用户列表时**不能**说「暂无管理用户」——那等于断言「这个系统里
                 一个账号都没有」，而实际是没取到。两者含义完全相反（前者会让人以为
                 管理员账号被清空了），所以失败时如实说「未取到」并给「重试」。 */}
-            {!users.length && (
-              usersFailed ? (
-                <LoadError message={t('state.partialFailed')} onRetry={reload} />
+            {!users.length &&
+              (usersFailed ? (
+                <LoadError
+                  message={t("state.partialFailed")}
+                  onRetry={reload}
+                />
               ) : (
                 <EmptyState
                   icon={Users}
-                  title={t('settings.usersEmpty')}
-                  description={t('settings.usersEmptyDesc')}
+                  title={t("settings.usersEmpty")}
+                  description={t("settings.usersEmptyDesc")}
                   className="flex flex-col items-center justify-center py-12 text-center"
                 />
-              )
-            )}
+              ))}
           </div>
         </TabsContent>
 
@@ -2586,13 +2966,11 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
         {/* ═══ 系统更新 ═══ */}
         <TabsContent value="system" className="mt-4 space-y-4">
           <UpdatePanel />
+          {/* 网关跨域（issue #445）：这是本服务自身的入站策略，与上游 config.json
+              无关，所以放在「系统」而不是「上游」。 */}
+          <GatewayCorsPanel />
           {/* 日志保留策略：与「系统更新」同属运维面（都回答「这台机器怎么运转」）。 */}
           <RetentionPanel />
-        </TabsContent>
-
-        {/* ═══ 页面监控 ═══ */}
-        <TabsContent value="watchdog" className="mt-4 space-y-4">
-          <WatchdogPanel />
         </TabsContent>
 
         {/* ═══ 页面监控 ═══ */}
@@ -2617,14 +2995,10 @@ export default function SettingsLayout({children}: {children: React.ReactNode}) 
               <SettingsIcon className="h-4 w-4" />
               WorkBuddy Manager
             </div>
-            <p>
-              {t('settings.aboutDesc')}
-            </p>
+            <p>{t("settings.aboutDesc")}</p>
+            <p className="mt-3">{t("settings.aboutCredits")}</p>
             <p className="mt-3">
-              {t('settings.aboutCredits')}
-            </p>
-            <p className="mt-3">
-              <RichText text={t('settings.aboutUsage')} />
+              <RichText text={t("settings.aboutUsage")} />
             </p>
           </div>
         </TabsContent>
@@ -2654,7 +3028,7 @@ function SettingsSkeleton() {
       <div className="rounded-[20px] bg-muted p-4">
         <SkeletonBar className="mb-4 h-3.5 w-24" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({length: 8}, (_, i) => (
+          {Array.from({ length: 8 }, (_, i) => (
             <SkeletonBar key={i} className="h-9 w-full rounded-xl" />
           ))}
         </div>
@@ -2663,7 +3037,7 @@ function SettingsSkeleton() {
       <div className="rounded-[20px] bg-muted p-4">
         <SkeletonBar className="mb-4 h-3.5 w-32" />
         <div className="space-y-3">
-          {Array.from({length: 6}, (_, i) => (
+          {Array.from({ length: 6 }, (_, i) => (
             <SkeletonBar key={i} className="h-9 w-full rounded-xl" />
           ))}
         </div>

@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Gift,
   Zap,
@@ -36,19 +36,32 @@ import {
   Activity,
   Plane,
   Wallet,
-} from 'lucide-react';
-import {useHeartbeat} from '@/lib/use-heartbeat';
-import {useAsyncAll} from '@/lib/use-async-data';
-import {notify} from '@/lib/toast';
-import {accountApi, upstreamApi, upstreamsApi, errText, panelApi} from '@/lib/api';
+} from "lucide-react";
+import { useHeartbeat } from "@/lib/use-heartbeat";
+import { useAsyncAll } from "@/lib/use-async-data";
+import { notify } from "@/lib/toast";
+import {
+  accountApi,
+  upstreamApi,
+  upstreamsApi,
+  errText,
+  panelApi,
+} from "@/lib/api";
 import type {
   Account,
   CreditExpiry,
   CreditsMeta,
   UpstreamEndpoint,
   UpstreamStatus,
-} from '@/lib/types';
-import {expiryBarPercent, expiryVisual, fmtAgo, fmtDateTime, fmtNumber, fmtRemain} from '@/lib/format';
+} from "@/lib/types";
+import {
+  expiryBarPercent,
+  expiryVisual,
+  fmtAgo,
+  fmtDateTime,
+  fmtNumber,
+  fmtRemain,
+} from "@/lib/format";
 import {
   AVAILABILITY_GROUPS,
   availabilityGroup,
@@ -61,7 +74,7 @@ import {
   isDegraded,
   mergePoolStatus,
   rateLimitedModels,
-} from '@/lib/account-status';
+} from "@/lib/account-status";
 import {
   groupCounts,
   matchesQuery,
@@ -70,44 +83,44 @@ import {
   type GroupFilter,
   type SortKey,
   type SortDirection,
-} from '@/lib/account-list';
-import {PageHeader} from '@/components/common/layout/PageHeader';
-import {PageSectionTabs} from '@/components/common/layout/PageSectionTabs';
-import {EmptyState} from '@/components/common/layout/EmptyState';
-import {ConfirmDialog} from '@/components/common/layout/ConfirmDialog';
-import {LoadError} from '@/components/common/states/LoadError';
-import {SkeletonBar} from '@/components/common/states/SkeletonBar';
-import {AddAccountDialog} from '@/components/common/accounts/AddAccountDialog';
-import {AccountRiskWarnings} from '@/components/common/accounts/AccountRiskWarnings';
-import {UploadAccountsButton} from '@/components/common/accounts/UploadAccountsButton';
-import {ImportTokensButton} from '@/components/common/accounts/ImportTokensButton';
-import {CreditCountdown} from '@/components/common/accounts/CreditCountdown';
-import {AccountNoteDialog} from '@/components/common/accounts/AccountNoteDialog';
-import {AccountWeightDialog} from '@/components/common/accounts/AccountWeightDialog';
-import {MoveAccountDialog} from '@/components/common/accounts/MoveAccountDialog';
-import {UpstreamFormDialog} from '@/components/common/upstreams/UpstreamFormDialog';
-import {AccountCoolingDialog} from '@/components/common/accounts/AccountCoolingDialog';
-import {AccountModelLimitsDialog} from '@/components/common/accounts/AccountModelLimitsDialog';
-import {AccountTaskDialog} from '@/components/common/accounts/AccountTaskDialog';
-import {ReloginQueueDialog} from '@/components/common/accounts/ReloginQueue';
-import {ModelProbeDialog} from '@/components/common/accounts/ModelProbeDialog';
-import {AccountTaskDrawer} from '@/components/common/accounts/AccountTaskDrawer';
-import {PanelObservabilityPanel} from '@/components/common/accounts/PanelObservabilityPanel';
-import {PanelCompensationPanel} from '@/components/common/accounts/PanelCompensationPanel';
-import {useAuth} from '@/lib/auth-context';
-import {realmLabel, useRealm} from '@/lib/realm-context';
-import {PROFILES, accountRealm, type Profile} from '@/lib/key-profile';
-import {useT} from '@/lib/i18n/provider';
-import {Button} from '@/components/ui/button';
-import {Badge} from '@/components/ui/badge';
-import {Input} from '@/components/ui/input';
+} from "@/lib/account-list";
+import { PageHeader } from "@/components/common/layout/PageHeader";
+import { PageSectionTabs } from "@/components/common/layout/PageSectionTabs";
+import { EmptyState } from "@/components/common/layout/EmptyState";
+import { ConfirmDialog } from "@/components/common/layout/ConfirmDialog";
+import { LoadError } from "@/components/common/states/LoadError";
+import { SkeletonBar } from "@/components/common/states/SkeletonBar";
+import { AddAccountDialog } from "@/components/common/accounts/AddAccountDialog";
+import { AccountRiskWarnings } from "@/components/common/accounts/AccountRiskWarnings";
+import { UploadAccountsButton } from "@/components/common/accounts/UploadAccountsButton";
+import { ImportTokensButton } from "@/components/common/accounts/ImportTokensButton";
+import { CreditCountdown } from "@/components/common/accounts/CreditCountdown";
+import { AccountNoteDialog } from "@/components/common/accounts/AccountNoteDialog";
+import { AccountWeightDialog } from "@/components/common/accounts/AccountWeightDialog";
+import { MoveAccountDialog } from "@/components/common/accounts/MoveAccountDialog";
+import { UpstreamFormDialog } from "@/components/common/upstreams/UpstreamFormDialog";
+import { AccountCoolingDialog } from "@/components/common/accounts/AccountCoolingDialog";
+import { AccountModelLimitsDialog } from "@/components/common/accounts/AccountModelLimitsDialog";
+import { AccountTaskDialog } from "@/components/common/accounts/AccountTaskDialog";
+import { ReloginQueueDialog } from "@/components/common/accounts/ReloginQueue";
+import { ModelProbeDialog } from "@/components/common/accounts/ModelProbeDialog";
+import { AccountTaskDrawer } from "@/components/common/accounts/AccountTaskDrawer";
+import { PanelObservabilityPanel } from "@/components/common/accounts/PanelObservabilityPanel";
+import { PanelCompensationPanel } from "@/components/common/accounts/PanelCompensationPanel";
+import { useAuth } from "@/lib/auth-context";
+import { realmLabel, useRealm } from "@/lib/realm-context";
+import { PROFILES, accountRealm, type Profile } from "@/lib/key-profile";
+import { useT } from "@/lib/i18n/provider";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -115,8 +128,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
+} from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 /**
  * 一页显示多少个账号。
@@ -136,10 +153,30 @@ const PAGE_SIZE = 20;
  */
 const groupOf = (a: Account) => availabilityGroup(availabilityOf(a));
 
+/**
+ * 把 `dragged` 挪到 `target` 的前面或后面，返回新数组。
+ *
+ * 用 `filter` 先摘掉被拖的那个，再按目标位置插回去 —— 不能靠 `indexOf` 摘除：
+ * 被拖的账号可能还不在顺序里（刚加的号、从没排过序的分组），`indexOf` 返回 -1
+ * 而 `splice(-1, 1)` 会删掉最后一项，用户会看到"拖一下少了一个号"。
+ */
+function moveWithin(
+  order: readonly string[],
+  dragged: string,
+  target: string,
+  after: boolean,
+): string[] {
+  const rest = order.filter((uid) => uid !== dragged);
+  const at = rest.indexOf(target);
+  if (at < 0) return [...order];
+  rest.splice(after ? at + 1 : at, 0, dragged);
+  return rest;
+}
+
 export default function AccountsPage() {
-  const {realm, label: realmName} = useRealm();
+  const { realm, label: realmName } = useRealm();
   const t = useT();
-  const {isAdmin} = useAuth();
+  const { isAdmin } = useAuth();
   const [addOpen, setAddOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   /** 账号 × 模型主动探测（issue #270） */
@@ -152,7 +189,9 @@ export default function AccountsPage() {
   // 权重写上游账号文件，混在一起容易让人以为「改了不用重启」。
   const [weightTarget, setWeightTarget] = useState<Account | null>(null);
   const [coolingTarget, setCoolingTarget] = useState<Account | null>(null);
-  const [modelLimitTarget, setModelLimitTarget] = useState<Account | null>(null);
+  const [modelLimitTarget, setModelLimitTarget] = useState<Account | null>(
+    null,
+  );
   // 活动任务（单账号执行成长任务）的目标账号；null = 对话框关闭
   const [taskTarget, setTaskTarget] = useState<Account | null>(null);
   // 逐项任务清单（core 面板 tasks 接口）；与上面的脚本一键执行是两条路径。
@@ -166,12 +205,22 @@ export default function AccountsPage() {
    * 日志页那边是**服务端**筛选（每个条件都是查询参数），所以那边的文本框必须防抖，
    * 两页的差别来自数据在哪一侧，不是风格不一致。
    */
-  const [q, setQ] = useState('');
-  const [statusGroup, setStatusGroup] = useState<GroupFilter>('all');
-  const [sort, setSort] = useState<SortKey>('default');
+  const [q, setQ] = useState("");
+  const [statusGroup, setStatusGroup] = useState<GroupFilter>("all");
+  const [sort, setSort] = useState<SortKey>("default");
   /** profile 筛选（迁移 Todo 23）：空 = 全部；与版本筛选 AND。 */
-  const [profileFilter, setProfileFilter] = useState<'all' | Profile>('all');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [profileFilter, setProfileFilter] = useState<"all" | Profile>("all");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  /**
+   * 自定义顺序（拖拽排序）：uid 数组，存在**服务端**（server/services/accountorder.py）。
+   *
+   * 为什么不做浏览器本地存储：顺序是这份部署的共享视图 —— 同一个面板可能有多人
+   * 使用、也可能换设备打开，本地存会让每个人看到不同的顺序。它只影响展示顺序，
+   * 不影响上游选号。
+   */
+  const [manualOrder, setManualOrder] = useState<string[]>([]);
+  /** 正在被拖动的账号 uid；null = 没在拖（行上据此出高亮） */
+  const [draggingUid, setDraggingUid] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   /**
    * 账号分组（多账号池）：一个分组 = 一套上游实例（账号池）。
@@ -184,7 +233,9 @@ export default function AccountsPage() {
   /** 全池脚本动作（活跃 / 保活 / 旅行 / 余额）正在跑哪一个；null = 空闲 */
   const [poolTaskBusy, setPoolTaskBusy] = useState<string | null>(null);
   /** 每个账号积分是实时查询还是命中缓存（含缓存已存在秒数） */
-  const [creditsMeta, setCreditsMeta] = useState<Record<string, CreditsMeta>>({});
+  const [creditsMeta, setCreditsMeta] = useState<Record<string, CreditsMeta>>(
+    {},
+  );
   /**
    * 查到的积分按 uid 单独存一份，渲染时再叠加到账号上。
    * 不能直接改写账号列表：积分请求与账号列表是并发的，
@@ -221,8 +272,14 @@ export default function AccountsPage() {
    * 留着上一组的账号渲染，分组按钮已经写着新分组了、列表却还是旧分组的人——那正是
    * 这个 hook 要消灭的谎话（同 `tasks` 的 `realm`）。
    */
-  const {values, errors, isInitialLoading, isInitialFailed, isRefreshing, reload} =
-    useAsyncAll({pool: () => accountApi.list(groupId)}, [groupId]);
+  const {
+    values,
+    errors,
+    isInitialLoading,
+    isInitialFailed,
+    isRefreshing,
+    reload,
+  } = useAsyncAll({ pool: () => accountApi.list(groupId) }, [groupId]);
 
   /**
    * 当前分组的**上游状态**（冷却 / 成功计数 / 池内成员）。
@@ -234,7 +291,10 @@ export default function AccountsPage() {
    *
    * 原实现这里是 `if (upRes.status === 'fulfilled')` —— 没有 else，失败完全无声。
    */
-  const poolStatus = useAsyncAll({upstream: () => upstreamApi.status(groupId)}, [groupId]);
+  const poolStatus = useAsyncAll(
+    { upstream: () => upstreamApi.status(groupId) },
+    [groupId],
+  );
 
   /**
    * 分组清单**单独一个 hook**：它不随 `groupId` 变化（列的是所有分组）。
@@ -243,7 +303,7 @@ export default function AccountsPage() {
    * 会消失，而**如果这次请求恰好失败，切换条就再也回不来了**，用户被困在一个
    * 打不开的分组里。同理它也单独承担自己的失败，不把账号列表拖成错误态。
    */
-  const groupList = useAsyncAll({groups: () => upstreamsApi.list()}, []);
+  const groupList = useAsyncAll({ groups: () => upstreamsApi.list() }, []);
 
   /** 账号池；`undefined` = 还没取到（首屏加载中，或它自己失败了） */
   const accounts: Account[] | undefined = values.pool?.accounts;
@@ -254,13 +314,16 @@ export default function AccountsPage() {
    * 与账号池同一次响应，所以直接从它派生，不再单独存一份（少一处会不同步的状态）。
    */
   const groupInfo = values.pool
-    ? {name: values.pool.upstream?.name || '', manageable: values.pool.manageable !== false}
+    ? {
+        name: values.pool.upstream?.name || "",
+        manageable: values.pool.manageable !== false,
+      }
     : null;
 
   /** 上游状态没取到 → 每个账号的状态只能标「未知」，得说一句为什么 */
-  const upstreamFailed = 'upstream' in poolStatus.errors;
+  const upstreamFailed = "upstream" in poolStatus.errors;
   /** 分组清单没取到 → 切换条上只剩「默认分组」，看着像没有别的分组 */
-  const groupsFailed = 'groups' in groupList.errors;
+  const groupsFailed = "groups" in groupList.errors;
 
   /**
    * 刷新：三份数据各刷各的。
@@ -269,7 +332,11 @@ export default function AccountsPage() {
    * 移分组…），它们要能区分「写失败」与「写成功但列表没刷上」，后者绝不能报成前者。
    */
   const reloadAll = useCallback(async () => {
-    const [a, b, c] = await Promise.all([reload(), poolStatus.reload(), groupList.reload()]);
+    const [a, b, c] = await Promise.all([
+      reload(),
+      poolStatus.reload(),
+      groupList.reload(),
+    ]);
     return a && b && c;
   }, [reload, poolStatus.reload, groupList.reload]);
 
@@ -280,10 +347,17 @@ export default function AccountsPage() {
     if (!isAdmin) return;
     let alive = true;
     setAdminApiEnabled(null);
-    accountApi.adminApiStatus(groupId)
-      .then((d) => { if (alive) setAdminApiEnabled(d.enabled); })
-      .catch(() => { if (alive) setAdminApiEnabled(null); });
-    return () => { alive = false; };
+    accountApi
+      .adminApiStatus(groupId)
+      .then((d) => {
+        if (alive) setAdminApiEnabled(d.enabled);
+      })
+      .catch(() => {
+        if (alive) setAdminApiEnabled(null);
+      });
+    return () => {
+      alive = false;
+    };
   }, [isAdmin, groupId]);
 
   // 打开页面时自动拉一次实时积分：上游 /status 的 credits 可能滞后数小时，
@@ -303,7 +377,9 @@ export default function AccountsPage() {
         if (!alive) return;
         setLiveCredits(
           Object.fromEntries(
-            Object.entries(r.credits).filter(([, v]) => typeof v === 'number') as [string, number][],
+            Object.entries(r.credits).filter(
+              ([, v]) => typeof v === "number",
+            ) as [string, number][],
           ),
         );
         setCreditsMeta(r.meta ?? {});
@@ -327,9 +403,10 @@ export default function AccountsPage() {
   //
   // 心跳同时刷**上游状态**（poolStatus）：只刷账号池的话，页头那组「可用 / 冷却」
   // 会停在进页面那一刻；账号行内的冷却来自 pool 的合并结果，本来就会刷。
-  const heartbeatReload = useCallback(
-    () => { void reload(); void poolStatus.reload(); },
-    [reload, poolStatus.reload]);
+  const heartbeatReload = useCallback(() => {
+    void reload();
+    void poolStatus.reload();
+  }, [reload, poolStatus.reload]);
   useHeartbeat(heartbeatReload, 30000);
 
   /** 刷新所有账号的实时积分（直接向腾讯查询，非上游缓存值） */
@@ -340,14 +417,28 @@ export default function AccountsPage() {
       const r = await accountApi.refreshCredits(true, groupId);
       setLiveCredits(
         Object.fromEntries(
-          Object.entries(r.credits).filter(([, v]) => typeof v === 'number') as [string, number][],
+          Object.entries(r.credits).filter(
+            ([, v]) => typeof v === "number",
+          ) as [string, number][],
         ),
       );
       setCreditsMeta(r.meta ?? {});
       if (r.failed.length === 0) {
-        notify.ok(t('accounts.creditsRefreshed'), t('accounts.creditsRefreshedDetail', {ok: r.succeeded, total: r.total}));
+        notify.ok(
+          t("accounts.creditsRefreshed"),
+          t("accounts.creditsRefreshedDetail", {
+            ok: r.succeeded,
+            total: r.total,
+          }),
+        );
       } else {
-        notify.warn(t('accounts.creditsPartial'), t('accounts.creditsPartialDetail', {ok: r.succeeded, total: r.total}));
+        notify.warn(
+          t("accounts.creditsPartial"),
+          t("accounts.creditsPartialDetail", {
+            ok: r.succeeded,
+            total: r.total,
+          }),
+        );
       }
     } catch (e) {
       notify.err(errText(e));
@@ -355,6 +446,45 @@ export default function AccountsPage() {
       setCreditsBusy(false);
     }
   }, [groupId]);
+
+  /** 只刷新单个账号的积分（issue #432）：账号多时不必把整池都打一遍上游 */
+  const refreshOneCredits = useCallback(
+    async (file: string) => {
+      setCreditsBusy(true);
+      try {
+        const r = await accountApi.refreshCredits(true, groupId, file);
+        const num = Object.fromEntries(
+          Object.entries(r.credits).filter(
+            ([, v]) => typeof v === "number",
+          ) as [string, number][],
+        );
+        setLiveCredits((prev) => ({ ...prev, ...num }));
+        setCreditsMeta((prev) => ({ ...prev, ...(r.meta ?? {}) }));
+        if (r.failed.length === 0) {
+          notify.ok(
+            t("accounts.creditsRefreshed"),
+            t("accounts.creditsRefreshedDetail", {
+              ok: r.succeeded,
+              total: r.total,
+            }),
+          );
+        } else {
+          notify.warn(
+            t("accounts.creditsPartial"),
+            t("accounts.creditsPartialDetail", {
+              ok: r.succeeded,
+              total: r.total,
+            }),
+          );
+        }
+      } catch (e) {
+        notify.err(errText(e));
+      } finally {
+        setCreditsBusy(false);
+      }
+    },
+    [groupId, t],
+  );
 
   /** 一键刷新所有账号的 accessToken（真的续期，末尾只重载一次上游） */
   const [refreshTokensBusy, setRefreshTokensBusy] = useState(false);
@@ -364,13 +494,19 @@ export default function AccountsPage() {
       const r = await accountApi.refreshAllTokens(groupId);
       if (r.succeeded === r.total) {
         notify.ok(
-          t('accounts.refreshTokensDone'),
-          t('accounts.refreshTokensDoneDetail', {ok: r.succeeded, total: r.total}),
+          t("accounts.refreshTokensDone"),
+          t("accounts.refreshTokensDoneDetail", {
+            ok: r.succeeded,
+            total: r.total,
+          }),
         );
       } else {
         notify.warn(
-          t('accounts.refreshTokensPartial', {failed: r.total - r.succeeded}),
-          t('accounts.refreshTokensPartialDetail', {ok: r.succeeded, total: r.total}),
+          t("accounts.refreshTokensPartial", { failed: r.total - r.succeeded }),
+          t("accounts.refreshTokensPartialDetail", {
+            ok: r.succeeded,
+            total: r.total,
+          }),
         );
       }
       await reloadAll();
@@ -383,21 +519,26 @@ export default function AccountsPage() {
 
   /** 全池脚本动作：活跃上报 / token 保活 / 猫猫旅行 / 余额刷新。
    *  与内嵌面板的 *_all 端点同源；写操作仅管理员可见。 */
-  const runPoolTask = useCallback(async (kind: 'activity' | 'keepalive' | 'travel' | 'balance') => {
-    setPoolTaskBusy(kind);
-    try {
-      if (kind === 'activity') await panelApi.activityAll(groupId);
-      else if (kind === 'keepalive') await panelApi.keepaliveAll(groupId);
-      else if (kind === 'travel') await panelApi.travelAll(groupId);
-      else await panelApi.balanceAll(groupId);
-      notify.ok(t('accounts.poolTaskDone', {task: t(`accounts.poolTask_${kind}`)}));
-      await reloadAll();
-    } catch (e) {
-      notify.err(errText(e));
-    } finally {
-      setPoolTaskBusy(null);
-    }
-  }, [groupId, reloadAll]);
+  const runPoolTask = useCallback(
+    async (kind: "activity" | "keepalive" | "travel" | "balance") => {
+      setPoolTaskBusy(kind);
+      try {
+        if (kind === "activity") await panelApi.activityAll(groupId);
+        else if (kind === "keepalive") await panelApi.keepaliveAll(groupId);
+        else if (kind === "travel") await panelApi.travelAll(groupId);
+        else await panelApi.balanceAll(groupId);
+        notify.ok(
+          t("accounts.poolTaskDone", { task: t(`accounts.poolTask_${kind}`) }),
+        );
+        await reloadAll();
+      } catch (e) {
+        notify.err(errText(e));
+      } finally {
+        setPoolTaskBusy(null);
+      }
+    },
+    [groupId, reloadAll],
+  );
 
   /** 批量签到：逐账号记录结果 */
   const checkinAll = useCallback(async () => {
@@ -409,31 +550,44 @@ export default function AccountsPage() {
       //   skipped — 国际版没有签到体系，点多少次都是「已跳过」
       //   already — 今天已经签过，本次没再打上游（这正是「不重复签到」的效果）
       const notes = [
-        r.skipped > 0 ? t('accounts.checkinSkippedNote', {skipped: r.skipped}) : '',
-        r.already > 0 ? t('accounts.checkinAlreadyNote', {n: r.already}) : '',
-      ].filter(Boolean).join(' ');
-      const note = notes ? ' ' + notes : '';
+        r.skipped > 0
+          ? t("accounts.checkinSkippedNote", { skipped: r.skipped })
+          : "",
+        r.already > 0 ? t("accounts.checkinAlreadyNote", { n: r.already }) : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const note = notes ? " " + notes : "";
       if (r.total === 0) {
         // 「今天都已签到」和「没有可签到的账号」是两回事：前者是正常且理想的状态
         // （说明当天不用再操作），后者说明池子里没有国内版账号。混成一句「没有
         // 可签到的账号」会让前者看起来像出了问题。
         if (r.already > 0) {
           notify.ok(
-            t('accounts.checkinNothingPending'),
-            t('accounts.checkinNothingPendingDetail', {n: r.already}) + note,
+            t("accounts.checkinNothingPending"),
+            t("accounts.checkinNothingPendingDetail", { n: r.already }) + note,
           );
         } else {
-          notify.info(t('accounts.noCheckinTargets'), notes.trim() || undefined);
+          notify.info(
+            t("accounts.noCheckinTargets"),
+            notes.trim() || undefined,
+          );
         }
       } else if (failed === 0) {
         notify.ok(
-          t('accounts.checkinAllDone'),
-          t('accounts.checkinAllDoneDetail', {ok: r.succeeded, total: r.total}) + note,
+          t("accounts.checkinAllDone"),
+          t("accounts.checkinAllDoneDetail", {
+            ok: r.succeeded,
+            total: r.total,
+          }) + note,
         );
       } else {
         notify.warn(
-          t('accounts.checkinPartial', {failed}),
-          t('accounts.checkinPartialDetail', {ok: r.succeeded, total: r.total}) + note,
+          t("accounts.checkinPartial", { failed }),
+          t("accounts.checkinPartialDetail", {
+            ok: r.succeeded,
+            total: r.total,
+          }) + note,
         );
       }
       await reloadAll();
@@ -451,7 +605,10 @@ export default function AccountsPage() {
    * 规则（此前它只看 Token 有效期，于是同一个账号首页说「在线」、这里说
    * 「未加载」，用户看到自相矛盾的面板）。
    */
-  const merged = useMemo(() => mergePoolStatus(accounts ?? [], upstream), [accounts, upstream]);
+  const merged = useMemo(
+    () => mergePoolStatus(accounts ?? [], upstream),
+    [accounts, upstream],
+  );
 
   /**
    * 当前分组是不是和默认分组**共用同一套上游实例**（地址相同）。
@@ -467,12 +624,12 @@ export default function AccountsPage() {
    * 否则「未加载」看起来像坏了，用户会一直重扫码、重试。
    */
   const sharedInstance = useMemo(() => {
-    if (groupId == null) return false;             // 默认分组自己不算
+    if (groupId == null) return false; // 默认分组自己不算
     const cur = groups.find((g) => g.id === groupId);
     const def = groups.find((g) => g.is_default);
     if (!cur || !def) return false;
-    const addr = String(cur.base_url || '').trim();
-    return addr !== '' && addr === String(def.base_url || '').trim();
+    const addr = String(cur.base_url || "").trim();
+    return addr !== "" && addr === String(def.base_url || "").trim();
   }, [groupId, groups]);
 
   /**
@@ -492,9 +649,10 @@ export default function AccountsPage() {
     [visible],
   );
   const visibleByProfile = useMemo(
-    () => (profileFilter === 'all'
-      ? visible
-      : visible.filter((a) => a.effective_profile === profileFilter)),
+    () =>
+      profileFilter === "all"
+        ? visible
+        : visible.filter((a) => a.effective_profile === profileFilter),
     [visible, profileFilter],
   );
 
@@ -505,7 +663,11 @@ export default function AccountsPage() {
    * 看不出池子本来的分布，也就失去了「一眼扫过」的意义。
    */
   const counts = useMemo(
-    () => groupCounts(visibleByProfile.filter((a) => matchesQuery(a, q)), groupOf),
+    () =>
+      groupCounts(
+        visibleByProfile.filter((a) => matchesQuery(a, q)),
+        groupOf,
+      ),
     [visibleByProfile, q],
   );
 
@@ -517,14 +679,33 @@ export default function AccountsPage() {
    */
   const filtered = useMemo(
     () =>
-      selectAccounts(visibleByProfile, {q, group: statusGroup, sort, direction: sortDirection}, {
-        groupOf,
-        creditOf: (a) => liveCredits[a.uid] ?? a.credits ?? null,
-      }),
-    [visibleByProfile, q, statusGroup, sort, sortDirection, liveCredits],
+      selectAccounts(
+        visibleByProfile,
+        { q, group: statusGroup, sort, direction: sortDirection },
+        {
+          groupOf,
+          creditOf: (a) => liveCredits[a.uid] ?? a.credits ?? null,
+          orderRank: (a) => {
+            const i = manualOrder.indexOf(a.uid);
+            return i < 0 ? null : i;
+          },
+        },
+      ),
+    [
+      visibleByProfile,
+      q,
+      statusGroup,
+      sort,
+      sortDirection,
+      liveCredits,
+      manualOrder,
+    ],
   );
 
-  const paged = useMemo(() => paginate(filtered, page, PAGE_SIZE), [filtered, page]);
+  const paged = useMemo(
+    () => paginate(filtered, page, PAGE_SIZE),
+    [filtered, page],
+  );
 
   /**
    * 页码越界时在**渲染期**夹回来（删掉一个账号、或改筛选让条数变少就会越界）。
@@ -534,6 +715,146 @@ export default function AccountsPage() {
    */
   if (paged.page !== page) setPage(paged.page);
 
+  /* ── 拖拽排序 ────────────────────────────────────────────────
+   * 长按「头像 / 昵称」320ms 进入拖动，移动时实时改顺序，松手落库。
+   * 用长按而不是直接拖，是因为这一格同时是文本：直接拖会让每次想选中昵称
+   * 都变成挪行。拖动阈值 8px，超过就当"用户在选字/滚动"直接取消。
+   */
+  const dragPressRef = useRef<{
+    uid: string;
+    x: number;
+    y: number;
+    timer: number | null;
+  } | null>(null);
+  const draggingRef = useRef<string | null>(null);
+  const manualOrderRef = useRef<string[]>([]);
+  const visibleRef = useRef<Account[]>([]);
+  const dragStartOrderRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    draggingRef.current = draggingUid;
+  }, [draggingUid]);
+  useEffect(() => {
+    manualOrderRef.current = manualOrder;
+  }, [manualOrder]);
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
+
+  useEffect(() => {
+    let alive = true;
+    accountApi
+      .order(groupId)
+      .then((res) => {
+        if (alive) setManualOrder(res.order ?? []);
+      })
+      // 取不到顺序不该让整页报错：退化成空顺序 = 后端顺序，用户仍能正常操作。
+      .catch(() => {
+        if (alive) setManualOrder([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [groupId]);
+
+  const persistOrder = useCallback(
+    async (order: string[]) => {
+      try {
+        const res = await accountApi.saveOrder(order, groupId);
+        setManualOrder(res.order ?? order);
+        notify.ok(t("accounts.orderSaved"));
+      } catch (exc) {
+        notify.err(t("accounts.orderSaveFailed"), errText(exc));
+      }
+    },
+    [groupId, t],
+  );
+
+  useEffect(() => {
+    function clearPress() {
+      const press = dragPressRef.current;
+      if (press?.timer) clearTimeout(press.timer);
+      dragPressRef.current = null;
+    }
+
+    function onMove(e: PointerEvent) {
+      const press = dragPressRef.current;
+      if (press) {
+        if (
+          Math.abs(e.clientX - press.x) > 8 ||
+          Math.abs(e.clientY - press.y) > 8
+        )
+          clearPress();
+        return;
+      }
+      const dragged = draggingRef.current;
+      if (!dragged) return;
+      e.preventDefault();
+
+      const el = document.elementFromPoint(
+        e.clientX,
+        e.clientY,
+      ) as HTMLElement | null;
+      const target = el?.closest?.("tr[data-uid]") as HTMLElement | null;
+      const overUid = target?.dataset.uid;
+      if (!target || !overUid || overUid === dragged) return;
+
+      const rect = target.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      setManualOrder((prev) =>
+        moveWithin(
+          // 第一次拖动时顺序还是空的：以当前可见顺序为底稿，否则没有可插入的位置
+          prev.length ? prev : visibleRef.current.map((a) => a.uid),
+          dragged,
+          overUid,
+          after,
+        ),
+      );
+    }
+
+    function onUp() {
+      clearPress();
+      if (!draggingRef.current) return;
+      setDraggingUid(null);
+      void persistOrder(manualOrderRef.current);
+    }
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !draggingRef.current) return;
+      setManualOrder(dragStartOrderRef.current);
+      setDraggingUid(null);
+      dragPressRef.current = null;
+    }
+
+    document.addEventListener("pointermove", onMove, true);
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointermove", onMove, true);
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [persistOrder]);
+
+  function handleDragPointerDown(e: React.PointerEvent, a: Account) {
+    // 顺序是**所有人**看到的，所以只有管理员能改（后端同样设了管理员门槛）
+    if (!isAdmin || e.button !== 0) return;
+    dragPressRef.current = {
+      uid: a.uid,
+      x: e.clientX,
+      y: e.clientY,
+      timer: window.setTimeout(() => {
+        dragPressRef.current = null;
+        dragStartOrderRef.current = manualOrderRef.current;
+        // 别的排序档位下松手会被立刻覆盖回去，所以拖动前先切到自定义顺序
+        setSort("manual");
+        setDraggingUid(a.uid);
+      }, 320),
+    };
+  }
+
   /** 三种「看不到账号」的原因，必须分开说——它们要用户做的事完全不同 */
   const noAccountsAtAll = merged.length === 0;
   const noAccountsInRealm = !noAccountsAtAll && visible.length === 0;
@@ -541,11 +862,11 @@ export default function AccountsPage() {
 
   /** 清掉列表自己的筛选（不动分组，也不动版本） */
   function clearListFilters() {
-    setQ('');
-    setStatusGroup('all');
-    setSort('default');
-    setProfileFilter('all');
-    setSortDirection('asc');
+    setQ("");
+    setStatusGroup("all");
+    setSort("default");
+    setProfileFilter("all");
+    setSortDirection("asc");
     setPage(1);
   }
 
@@ -560,7 +881,7 @@ export default function AccountsPage() {
     () =>
       visible.filter(
         (a) =>
-          accountRealm(a) === 'cn' &&
+          accountRealm(a) === "cn" &&
           a.disabled_by_panel !== true &&
           a.checkin_today == null,
       ).length,
@@ -570,8 +891,8 @@ export default function AccountsPage() {
   /** 封禁账号的「解禁出路」提示：按上游管理接口开关是否已开启，如实告知。 */
   const reloginHint =
     adminApiEnabled === false
-      ? t('accounts.disabledQueueHintAdminOff')
-      : t('accounts.disabledQueueHint');
+      ? t("accounts.disabledQueueHintAdminOff")
+      : t("accounts.disabledQueueHint");
 
   /** 执行单账号操作（签到 / 测活 / 刷新 / 删除），成功后同步底栏计数 */
   async function run(
@@ -596,18 +917,25 @@ export default function AccountsPage() {
       // 原来写进快照位，等于写了一个**看不见的值**（实时值一存在就被盖住），
       // 而且两个值的语义本来就不同——一个是我刚问到的，一个是上游按小时刷的。
       const uid = accounts?.find((a) => a.file === file)?.uid;
-      if (typeof res.credits === 'number' && uid) {
-        setLiveCredits((prev) => ({...prev, [uid]: res.credits as number}));
+      if (typeof res.credits === "number" && uid) {
+        setLiveCredits((prev) => ({ ...prev, [uid]: res.credits as number }));
       }
       if (uid && res.expiries) {
         setCreditsMeta((prev) => ({
           ...prev,
-          [uid]: {...prev[uid], cached: false, cache_age: null, expiries: res.expiries},
+          [uid]: {
+            ...prev[uid],
+            cached: false,
+            cache_age: null,
+            expiries: res.expiries,
+          },
         }));
       }
-      (ok ? notify.ok : notify.err)(ok && preferOkMsg ? okMsg : (res.message || okMsg));
+      (ok ? notify.ok : notify.err)(
+        ok && preferOkMsg ? okMsg : res.message || okMsg,
+      );
       await reloadAll();
-      window.dispatchEvent(new Event('workbuddy-manager:accounts-changed'));
+      window.dispatchEvent(new Event("workbuddy-manager:accounts-changed"));
     } catch (e) {
       notify.err(errText(e));
     } finally {
@@ -624,7 +952,7 @@ export default function AccountsPage() {
     if (groupId == null) return;
     try {
       await upstreamsApi.remove(groupId);
-      notify.ok(t('accounts.groupDeleted'));
+      notify.ok(t("accounts.groupDeleted"));
       // 切回默认分组：`groupId` 进的是主数据的 `deps`，这一改就会自动清空重取，
       // 不需要再手工调一次（手工调反而会用**旧的** groupId 打一次废请求）。
       setGroupId(null);
@@ -641,7 +969,7 @@ export default function AccountsPage() {
     setRestarting(true);
     try {
       const res = await accountApi.restart(groupId);
-      (res.ok ? notify.ok : notify.err)(res.message || t('accounts.restarted'));
+      (res.ok ? notify.ok : notify.err)(res.message || t("accounts.restarted"));
       await reloadAll();
     } catch (e) {
       notify.err(errText(e));
@@ -679,24 +1007,31 @@ export default function AccountsPage() {
     // 先于其它档位展示，否则会被「在线」盖住，用户看不出它没在接流量。
     if (a.paused === true) {
       return (
-        <Badge variant="secondary" className="rounded-full text-sky-600 dark:text-sky-400"
-               title={t('accounts.selectionPausedTitle')}>
-          {t('accounts.selectionPaused')}
+        <Badge
+          variant="secondary"
+          className="rounded-full text-sky-600 dark:text-sky-400"
+          title={t("accounts.selectionPausedTitle")}
+        >
+          {t("accounts.selectionPaused")}
         </Badge>
       );
     }
     const tier = availabilityOf(a);
     const label = t(availabilityLabelKey(tier, a));
 
-    if (tier === 'disabled') {
+    if (tier === "disabled") {
       const reason = disabledReasonText(a);
       // 悬停提示两行：封禁原因 + （管理员）解禁出路。
       // 为什么用 Tooltip 而不是原生 title：原生提示有 1~2 秒延迟且部分环境
       // 根本不弹（用户实测「移上去没效果」）；Radix Tooltip 悬停即显。
       // 移动端没有 hover，原因在下方卡片里直接铺一行小字（见移动端卡片区）。
       const tipLines = [
-        reason ? t('accounts.disabledReason', {reason}) : null,
-        isAccountBanned(a) ? t('accounts.bannedHint') : isAdmin ? reloginHint : null,
+        reason ? t("accounts.disabledReason", { reason }) : null,
+        isAccountBanned(a)
+          ? t("accounts.bannedHint")
+          : isAdmin
+            ? reloginHint
+            : null,
       ].filter(Boolean) as string[];
       return (
         <Tooltip>
@@ -717,58 +1052,72 @@ export default function AccountsPage() {
         </Tooltip>
       );
     }
-    if (tier === 'disabledByPanel') {
+    if (tier === "disabledByPanel") {
       // 面板主动停用（改名）：中性灰而不是告警红——这是用户自己的选择，不是故障。
       return (
         <Badge
           variant="secondary"
           className="rounded-full text-muted-foreground"
-          title={t('accounts.badgeDisabledByPanelTitle')}
+          title={t("accounts.badgeDisabledByPanelTitle")}
         >
           {label}
         </Badge>
       );
     }
-    if (tier === 'riskPaused') {
-      return <Badge variant="outline" className="rounded-full text-amber-600" title={t('risk.recovery')}>{label}</Badge>;
+    if (tier === "riskPaused") {
+      return (
+        <Badge
+          variant="outline"
+          className="rounded-full text-amber-600"
+          title={t("risk.recovery")}
+        >
+          {label}
+        </Badge>
+      );
     }
-    if (tier === 'manualDisabled') {
+    if (tier === "manualDisabled") {
       // 上游状态位停用（issue #45）：同样中性灰，但提示文案不同——这条是
       // 「还在池里、签到与保活照常」，与上一条「完全退出账号池」差别很大，
       // 用户看不出机制差别，必须写清楚。停用原因也一并带上。
-      const reason = String(a.manual_reason || '');
+      const reason = String(a.manual_reason || "");
       const nl = String.fromCharCode(10);
       return (
         <Badge
           variant="secondary"
           className="rounded-full text-muted-foreground"
-          title={t('accounts.badgeManualDisabledTitle') + (reason ? nl + reason : '')}
+          title={
+            t("accounts.badgeManualDisabledTitle") + (reason ? nl + reason : "")
+          }
         >
           {label}
         </Badge>
       );
     }
-    if (tier === 'expired') {
-      return <Badge variant="destructive" className="rounded-full">{label}</Badge>;
+    if (tier === "expired") {
+      return (
+        <Badge variant="destructive" className="rounded-full">
+          {label}
+        </Badge>
+      );
     }
     // 上游状态这次没取到 —— 冷却 / 禁用 / 在不在池里**全都无从判断**。
     // 本地能确定的（令牌是否过期）已在分档里先判过，不受影响。
-    if (tier === 'unknown') {
+    if (tier === "unknown") {
       return (
         <Badge
           variant="secondary"
           className="rounded-full text-muted-foreground"
-          title={t('accounts.badgeUnknownTitle')}
+          title={t("accounts.badgeUnknownTitle")}
         >
           {label}
         </Badge>
       );
     }
-    if (tier === 'cooling') {
+    if (tier === "cooling") {
       // 带上「还要等多久」：只写「冷却中」的话用户不知道是几秒还是几小时，
       // 只能反复刷新碰运气。剩余时间是上游状态机给的权威值。
       const secs = a.cool_remaining_sec;
-      const left = typeof secs === 'number' && secs > 0 ? fmtRemain(secs) : '';
+      const left = typeof secs === "number" && secs > 0 ? fmtRemain(secs) : "";
       // 按**原因**分组展示：上游两类条目的含义完全不同，混在一起会误导——
       //   6004  → 这个模型被限流了（等一会儿就好）
       //   11102 → 这个账号根本没有这个模型（等多久都不会好，该换模型）
@@ -776,25 +1125,27 @@ export default function AccountsPage() {
       const limited: string[] = [];
       const missing: string[] = [];
       // 枚举分隔符跟随语言：中文用「、」，拉丁语系用「, 」
-      const sep = t('common.listSeparator');
+      const sep = t("common.listSeparator");
       for (const m of a.rate_limited_models ?? []) {
-        const r = m.reason ?? '';
-        (r.startsWith('11102') ? missing : limited).push(m.model);
+        const r = m.reason ?? "";
+        (r.startsWith("11102") ? missing : limited).push(m.model);
       }
       const tip = [
         // 降权要**排在剩余时间前面**：它是「为什么在冷却」的答案，而剩余时间
         // 只是「还要等多久」。先给原因，用户才知道该等还是该去查这个号。
         isDegraded(a)
-          ? t('accounts.degradedReason', {n: a.consecutive_fails ?? 0})
-          : '',
-        left ? t('accounts.etaRecovery', {left}) : '',
-        limited.length ? t('accounts.limitedModels', {models: limited.join(sep)}) : '',
+          ? t("accounts.degradedReason", { n: a.consecutive_fails ?? 0 })
+          : "",
+        left ? t("accounts.etaRecovery", { left }) : "",
+        limited.length
+          ? t("accounts.limitedModels", { models: limited.join(sep) })
+          : "",
         missing.length
-          ? t('accounts.missingModels', {models: missing.join(sep)})
-          : '',
+          ? t("accounts.missingModels", { models: missing.join(sep) })
+          : "",
       ]
         .filter(Boolean)
-        .join('\n');
+        .join("\n");
       const total = limited.length + missing.length;
       return (
         <Badge
@@ -802,8 +1153,15 @@ export default function AccountsPage() {
           className="max-w-full flex-wrap justify-start whitespace-normal rounded-full text-left text-amber-600 dark:text-amber-400"
           title={tip || undefined}
         >
-          <span>{label}{left ? ` · ${left}` : ''}</span>
-          {total > 0 && <span className="ml-1 opacity-70">{t('accounts.modelsCount', {count: total, n: total})}</span>}
+          <span>
+            {label}
+            {left ? ` · ${left}` : ""}
+          </span>
+          {total > 0 && (
+            <span className="ml-1 opacity-70">
+              {t("accounts.modelsCount", { count: total, n: total })}
+            </span>
+          )}
         </Badge>
       );
     }
@@ -813,13 +1171,13 @@ export default function AccountsPage() {
     // 账号在面板上一直显示「正常」，实际每次请求都失败，可持续几小时
     // （issue #14 报告的第二点）。我们能做的是**把它标出来** —— 否则用户
     // 只看到「状态正常」却一直在报错，完全无从下手。
-    if (tier === 'neverSucceeded') {
-      const errs = typeof a.err_total === 'number' ? a.err_total : 0;
+    if (tier === "neverSucceeded") {
+      const errs = typeof a.err_total === "number" ? a.err_total : 0;
       return (
         <Badge
           variant="secondary"
           className="rounded-full text-rose-600 dark:text-rose-400"
-          title={t('accounts.badgeNeverSucceededTitle', {errs})}
+          title={t("accounts.badgeNeverSucceededTitle", { errs })}
         >
           {label}
         </Badge>
@@ -834,20 +1192,27 @@ export default function AccountsPage() {
     //
     // 也可能只是「刚添加、上游还没重载」，所以文案不写成故障，
     // 而是说明它尚未进入账号池、并给出可做的动作。
-    if (tier === 'notLoaded') {
-      const why = String(a.invalid_reason || '');
+    if (tier === "notLoaded") {
+      const why = String(a.invalid_reason || "");
       return (
         <Badge
           variant="secondary"
           className="rounded-full text-rose-600 dark:text-rose-400"
-          title={why ? t('accounts.badgeNotLoadedWhy', {why}) : t('accounts.badgeNotLoadedTitle')}
+          title={
+            why
+              ? t("accounts.badgeNotLoadedWhy", { why })
+              : t("accounts.badgeNotLoadedTitle")
+          }
         >
           {label}
         </Badge>
       );
     }
     return (
-      <Badge variant="secondary" className="rounded-full text-emerald-600 dark:text-emerald-400">
+      <Badge
+        variant="secondary"
+        className="rounded-full text-emerald-600 dark:text-emerald-400"
+      >
         {label}
       </Badge>
     );
@@ -857,7 +1222,7 @@ export default function AccountsPage() {
   function renderModelLimit(a: Account) {
     const limited = rateLimitedModels(a);
     if (!limited.length) return null;
-    const sep = t('common.listSeparator');
+    const sep = t("common.listSeparator");
     // `now` 在渲染时取：列表可能停留很久，模块级常量会让已过期的 `until`
     // 仍被当成「最快重试」时刻。
     const now = Date.now();
@@ -874,20 +1239,20 @@ export default function AccountsPage() {
       // 11102（该账号没有这个模型）与 6004（限流）含义不同：前者等多久都不会好，
       // 该换模型；后者等一会儿就恢复。上游的 reason 前缀就是判据。
       let why: string;
-      if (m.reason.startsWith('11102')) {
-        why = t('accounts.modelMissing');
+      if (m.reason.startsWith("11102")) {
+        why = t("accounts.modelMissing");
       } else if (untilOk && resetOk && untilMs < resetMs) {
         // 双时钟：上游重置更晚，网关可能更早放行。两个时刻都给，
         // 让用户知道「现在重试也许能过，但真正恢复要等到上游重置」。
-        why = `${t('accounts.modelLimitDualClock', {reset: at(resetMs)})} / ${t('accounts.modelLimitGatewayRetry', {until: at(untilMs)})}`;
+        why = `${t("accounts.modelLimitDualClock", { reset: at(resetMs) })} / ${t("accounts.modelLimitGatewayRetry", { until: at(untilMs) })}`;
       } else if (resetOk) {
         // `until` 已过期（或缺失/晚于 reset_at）时只显示上游重置；
         // 绝不能把过期时刻当成「最快重试」。
-        why = t('accounts.modelLimitDualClock', {reset: at(resetMs)});
+        why = t("accounts.modelLimitDualClock", { reset: at(resetMs) });
       } else if (untilOk) {
-        why = t('accounts.modelLimitGatewayRetry', {until: at(untilMs)});
+        why = t("accounts.modelLimitGatewayRetry", { until: at(untilMs) });
       } else {
-        why = t('accounts.modelLimited');
+        why = t("accounts.modelLimited");
       }
       return `${m.model} · ${why}`;
     });
@@ -896,18 +1261,25 @@ export default function AccountsPage() {
     // 型号尤甚），所以最多列两个，其余用「+N」带过；完整清单与各自恢复时间仍在
     // 悬停里——那里才是逐条说明的地方。
     const MAX_INLINE = 2;
-    const names = limited.slice(0, MAX_INLINE).map((m) => m.model).join(sep);
-    const shown = limited.length > MAX_INLINE
-      ? `${names} +${limited.length - MAX_INLINE}`
-      : names;
+    const names = limited
+      .slice(0, MAX_INLINE)
+      .map((m) => m.model)
+      .join(sep);
+    const shown =
+      limited.length > MAX_INLINE
+        ? `${names} +${limited.length - MAX_INLINE}`
+        : names;
     return (
       <Button
-        variant="outline" size="sm"
+        variant="outline"
+        size="sm"
         className="h-auto max-w-full cursor-pointer whitespace-normal rounded-lg px-2 py-1 text-left text-[11px] text-amber-600 dark:text-amber-400"
         aria-haspopup="dialog"
         onClick={() => setModelLimitTarget(a)}
       >
-        {t('accounts.modelLimitBadge', {extra: limited.length > 1 ? ` +${limited.length - 1}` : ''})}
+        {t("accounts.modelLimitBadge", {
+          extra: limited.length > 1 ? ` +${limited.length - 1}` : "",
+        })}
       </Button>
     );
   }
@@ -933,7 +1305,7 @@ export default function AccountsPage() {
       return (
         <span
           className="text-xs text-muted-foreground"
-          title={t('accounts.creditsNoneTitle')}
+          title={t("accounts.creditsNoneTitle")}
         >
           —
         </span>
@@ -942,41 +1314,46 @@ export default function AccountsPage() {
     const meta = creditsMeta[a.uid];
     const fromSnapshot = live === undefined;
     const tone = fromSnapshot
-      ? 'text-muted-foreground'
+      ? "text-muted-foreground"
       : value <= 0
-        ? 'text-red-600 dark:text-red-400'
+        ? "text-red-600 dark:text-red-400"
         : value < 200
-          ? 'text-amber-600 dark:text-amber-400'
-          : 'text-foreground';
+          ? "text-amber-600 dark:text-amber-400"
+          : "text-foreground";
     return (
       // 余额与来源放在首行，到期提示固定放在下方并左对齐。
       <span className="inline-flex max-w-full flex-col items-start gap-1.5">
         <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
-          <span className={`text-xs font-medium tabular-nums ${tone}`} title={t('accounts.creditsTitle')}>
+          <span
+            className={`text-xs font-medium tabular-nums ${tone}`}
+            title={t("accounts.creditsTitle")}
+          >
             {fmtNumber(value)}
           </span>
           {fromSnapshot ? (
             <span
               className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-3 text-muted-foreground"
-              title={t('accounts.snapshotTitle')}
+              title={t("accounts.snapshotTitle")}
             >
-              {t('accounts.snapshot')}
+              {t("accounts.snapshot")}
             </span>
           ) : (
             meta &&
             (meta.cached ? (
               <span
                 className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] leading-3 text-amber-600 dark:text-amber-400"
-                title={t('accounts.cacheTitle')}
+                title={t("accounts.cacheTitle")}
               >
-                {meta.cache_age != null ? t('accounts.cacheAge', {n: meta.cache_age}) : t('accounts.cache')}
+                {meta.cache_age != null
+                  ? t("accounts.cacheAge", { n: meta.cache_age })
+                  : t("accounts.cache")}
               </span>
             ) : (
               <span
                 className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] leading-3 text-emerald-600 dark:text-emerald-400"
-                title={t('accounts.liveTitle')}
+                title={t("accounts.liveTitle")}
               >
-                {t('accounts.live')}
+                {t("accounts.live")}
               </span>
             ))
           )}
@@ -989,10 +1366,17 @@ export default function AccountsPage() {
   /** Token 有效期进度条 */
   useEffect(() => {
     let active = true;
-    accountApi.proxies().then((data) => {
-      if (active) setProxyRoutes(data.routes);
-    }).catch((error) => { if (active) notify.err(errText(error)); });
-    return () => { active = false; };
+    accountApi
+      .proxies()
+      .then((data) => {
+        if (active) setProxyRoutes(data.routes);
+      })
+      .catch((error) => {
+        if (active) notify.err(errText(error));
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   /**
@@ -1002,37 +1386,64 @@ export default function AccountsPage() {
    * 多数部署那只是一列噪声，还会让人以为能选却选不动（维护者复核补）。所以两种情况
    * 才显示：有线路可选，或者确实有账号绑着线路（配置被移除后仍要看得见、改得回来）。
    */
-  const hasProxyUi = (proxyRoutes ?? []).length > 0
-    || (accounts ?? []).some((a) => a.proxy);   // accounts 可能还没取到
+  const hasProxyUi =
+    (proxyRoutes ?? []).length > 0 || (accounts ?? []).some((a) => a.proxy); // accounts 可能还没取到
 
   function renderProxy(a: Account) {
-    const direct = a.proxy === '__direct__';
+    const direct = a.proxy === "__direct__";
     if (!isAdmin) {
-      return <span className="text-xs">{direct ? t('accounts.proxyDirectOnly') : (a.proxy || t('accounts.proxyDirect'))}</span>;
+      return (
+        <span className="text-xs">
+          {direct
+            ? t("accounts.proxyDirectOnly")
+            : a.proxy || t("accounts.proxyDirect")}
+        </span>
+      );
     }
     return (
-      <Select value={direct ? '__direct__' : (a.proxy ? `route:${a.proxy}` : 'default')}
-              disabled={proxyRoutes === null || busyFile === a.file}
-              onValueChange={async (value) => {
-                setBusyFile(a.file);
-                try {
-                  const next = value === 'default' ? ''
-                    : value === '__direct__' ? '__direct__' : value.slice(6);
-                  await accountApi.setProxy(a.file, next, groupId);
-                  notify.ok(t('accounts.proxySaved'));
-                  await reloadAll();
-                } catch (error) { notify.err(errText(error)); }
-                finally { setBusyFile(null); }
-              }}>
-        <SelectTrigger className="h-8 min-w-[100px] max-w-[155px] text-xs" aria-label={t('accounts.proxyLine')}>
+      <Select
+        value={direct ? "__direct__" : a.proxy ? `route:${a.proxy}` : "default"}
+        disabled={proxyRoutes === null || busyFile === a.file}
+        onValueChange={async (value) => {
+          setBusyFile(a.file);
+          try {
+            const next =
+              value === "default"
+                ? ""
+                : value === "__direct__"
+                  ? "__direct__"
+                  : value.slice(6);
+            await accountApi.setProxy(a.file, next, groupId);
+            notify.ok(t("accounts.proxySaved"));
+            await reloadAll();
+          } catch (error) {
+            notify.err(errText(error));
+          } finally {
+            setBusyFile(null);
+          }
+        }}
+      >
+        <SelectTrigger
+          className="h-8 min-w-[100px] max-w-[155px] text-xs"
+          aria-label={t("accounts.proxyLine")}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="default">{t('accounts.proxyDirect')}</SelectItem>
-          <SelectItem value="__direct__">{t('accounts.proxyDirectOnly')}</SelectItem>
-          {a.proxy && !(proxyRoutes ?? []).includes(a.proxy) &&
-            <SelectItem value={`route:${a.proxy}`}>{a.proxy} ({t('accounts.proxyMissing')})</SelectItem>}
-          {(proxyRoutes ?? []).map((route) => <SelectItem key={route} value={`route:${route}`}>{route}</SelectItem>)}
+          <SelectItem value="default">{t("accounts.proxyDirect")}</SelectItem>
+          <SelectItem value="__direct__">
+            {t("accounts.proxyDirectOnly")}
+          </SelectItem>
+          {a.proxy && !(proxyRoutes ?? []).includes(a.proxy) && (
+            <SelectItem value={`route:${a.proxy}`}>
+              {a.proxy} ({t("accounts.proxyMissing")})
+            </SelectItem>
+          )}
+          {(proxyRoutes ?? []).map((route) => (
+            <SelectItem key={route} value={`route:${route}`}>
+              {route}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     );
@@ -1040,7 +1451,11 @@ export default function AccountsPage() {
 
   function renderExpiry(a: Account) {
     if (a.expires_at <= 0) {
-      return <div className="w-full max-w-[150px] text-[11px] text-muted-foreground">{t('metric.unknown')}</div>;
+      return (
+        <div className="w-full max-w-[150px] text-[11px] text-muted-foreground">
+          {t("metric.unknown")}
+        </div>
+      );
     }
     const pct = expiryBarPercent(a.remain_seconds, a.ttl_seconds);
     const vis = expiryVisual(a.remain_seconds);
@@ -1050,18 +1465,23 @@ export default function AccountsPage() {
     const issued = a.issued_at ?? null;
     return (
       <div className="w-full max-w-[150px] whitespace-normal">
-        <div className={`mb-1 text-[11px] font-medium tabular-nums ${vis.textClass}`}>
+        <div
+          className={`mb-1 text-[11px] font-medium tabular-nums ${vis.textClass}`}
+        >
           {fmtRemain(a.remain_seconds)}
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-border">
-          <div className="h-full rounded-full transition-all" style={{width: `${pct}%`, background: vis.barColor}} />
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${pct}%`, background: vis.barColor }}
+          />
         </div>
         {issued != null && (
           <div
             className="mt-1 text-[11px] text-muted-foreground"
-            title={t('accounts.issuedAt', {at: fmtDateTime(issued)})}
+            title={t("accounts.issuedAt", { at: fmtDateTime(issued) })}
           >
-            {t('accounts.lastRenewed', {ago: fmtAgo(issued)})}
+            {t("accounts.lastRenewed", { ago: fmtAgo(issued) })}
           </div>
         )}
       </div>
@@ -1070,7 +1490,7 @@ export default function AccountsPage() {
 
   /** 备注的主标签文本：缺失 / 空白一律视为没有备注。 */
   function noteText(a: Account) {
-    return (a.note ?? '').trim();
+    return (a.note ?? "").trim();
   }
 
   /** 单账号操作按钮组 */
@@ -1078,7 +1498,7 @@ export default function AccountsPage() {
     const busy = busyFile === a.file;
     // 国际版没有签到体系（上游对 global 账号直接过滤，不发请求）。
     // 这一行的「签到」按钮对国际版账号只会返回「已跳过」，属误导，故不显示。
-    const canCheckin = (a.realm ?? 'cn') === 'cn';
+    const canCheckin = (a.realm ?? "cn") === "cn";
     // 今天已经签过：按钮转为「已签到」并禁用。
     // 为什么要在界面上拦：腾讯对重复签到回 10001（幂等成功），所以点下去「看着
     // 也能成功」——但每次都真打一次 RPC，还会在签到记录里堆一串「今日已签到」，
@@ -1110,7 +1530,7 @@ export default function AccountsPage() {
       a.cooling === true ||
       rateLimitedModels(a).length > 0 ||
       (a.manual_disabled === true &&
-        Boolean(a.manual_reason && a.manual_reason.startsWith('手动冷却')));
+        Boolean(a.manual_reason && a.manual_reason.startsWith("手动冷却")));
     // 操作列按 27% 宽（1280px 表格下约 345px），11 个图标按钮在桌面宽度下
     // 正好排成一行；更窄的视口允许换行，避免 table-fixed 把按钮裁掉。
     return (
@@ -1122,15 +1542,22 @@ export default function AccountsPage() {
           variant="ghost"
           size="icon"
           className="h-7 w-7 rounded-md"
-          title={noteText(a) ? t('accounts.noteEditTitle') : t('accounts.noteAdd')}
+          title={
+            noteText(a) ? t("accounts.noteEditTitle") : t("accounts.noteAdd")
+          }
           disabled={busy}
           onClick={() => setNoteTarget(a)}
         >
-          <StickyNote className={'h-3.5 w-3.5 ' + (noteText(a) ? 'text-amber-600 dark:text-amber-400' : '')} />
+          <StickyNote
+            className={
+              "h-3.5 w-3.5 " +
+              (noteText(a) ? "text-amber-600 dark:text-amber-400" : "")
+            }
+          />
         </Button>
         {noteText(a) ? (
           <span className="self-center whitespace-nowrap px-1 text-[10px] text-muted-foreground">
-            {t('accounts.noteSharedHint')}
+            {t("accounts.noteSharedHint")}
           </span>
         ) : null}
         {/* 手写权重（issue #187）：上游选号的乘数，默认 1。
@@ -1141,14 +1568,12 @@ export default function AccountsPage() {
           variant="ghost"
           size="icon"
           className="h-7 w-7 rounded-md"
-          title={`${t('accounts.weight')}${a.weight ? ' ×' + a.weight : ''}`}
+          title={`${t("accounts.weight")}${a.weight ? " ×" + a.weight : ""}`}
           disabled={busy}
           onClick={() => setWeightTarget(a)}
         >
           <Scale
-            className={
-              'h-3.5 w-3.5 ' + (a.weight ? 'text-primary' : '')
-            }
+            className={"h-3.5 w-3.5 " + (a.weight ? "text-primary" : "")}
           />
         </Button>
         {/* 临时停用 / 启用（issue #21、#45）。放在最前：它是最轻的「止血」动作——
@@ -1159,21 +1584,32 @@ export default function AccountsPage() {
             variant="ghost"
             size="icon"
             className={
-              'h-7 w-7 rounded-md ' +
+              "h-7 w-7 rounded-md " +
               (checkinDone
-                ? 'text-emerald-600 hover:text-emerald-600 disabled:opacity-100 dark:text-emerald-400'
-                : '')
+                ? "text-emerald-600 hover:text-emerald-600 disabled:opacity-100 dark:text-emerald-400"
+                : "")
             }
             title={
               checkinDone
-                ? t('accounts.checkinDoneTitle', {at: fmtDateTime(a.checkin_today as number)})
-                : t('accounts.checkin')
+                ? t("accounts.checkinDoneTitle", {
+                    at: fmtDateTime(a.checkin_today as number),
+                  })
+                : t("accounts.checkin")
             }
             disabled={busy || checkinDone}
-            onClick={() => run(a.file, () => accountApi.checkin(a.file, groupId),
-                               t('accounts.opDone'))}
+            onClick={() =>
+              run(
+                a.file,
+                () => accountApi.checkin(a.file, groupId),
+                t("accounts.opDone"),
+              )
+            }
           >
-            {checkinDone ? <Check className="h-3.5 w-3.5" /> : <Gift className="h-3.5 w-3.5" />}
+            {checkinDone ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <Gift className="h-3.5 w-3.5" />
+            )}
           </Button>
         )}
         {/* 活动任务（单账号）：与「任务」页的一键执行是同一套（调用上游
@@ -1186,7 +1622,7 @@ export default function AccountsPage() {
             variant="ghost"
             size="icon"
             className="h-7 w-7 rounded-md"
-            title={t('accounts.taskRun')}
+            title={t("accounts.taskRun")}
             disabled={busy}
             onClick={() => setTaskTarget(a)}
           >
@@ -1200,7 +1636,7 @@ export default function AccountsPage() {
             variant="ghost"
             size="icon"
             className="h-7 w-7 rounded-md"
-            title={t('panelTasks.open')}
+            title={t("panelTasks.open")}
             disabled={busy}
             onClick={() => setTaskListTarget(a)}
           >
@@ -1209,36 +1645,72 @@ export default function AccountsPage() {
         )}
         {(!off || viaBit) && (
           <>
-            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md" title={t('accounts.test')} disabled={busy}
-              onClick={() => run(a.file, () => accountApi.test(a.file, groupId),
-                                 t('accounts.testDone'))}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-md"
+              title={t("accounts.test")}
+              disabled={busy}
+              onClick={() =>
+                run(
+                  a.file,
+                  () => accountApi.test(a.file, groupId),
+                  t("accounts.testDone"),
+                )
+              }
+            >
               <Zap className="h-3.5 w-3.5" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md" title={t('accounts.refreshToken')} disabled={busy}
-              onClick={() => run(a.file, () => accountApi.refresh(a.file, groupId),
-                                 t('accounts.refreshDone'))}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-md"
+              title={t("accounts.refreshToken")}
+              disabled={busy}
+              onClick={() =>
+                run(
+                  a.file,
+                  () => accountApi.refresh(a.file, groupId),
+                  t("accounts.refreshDone"),
+                )
+              }
+            >
               <KeyRound className="h-3.5 w-3.5" />
+            </Button>
+            {/* 单号刷新积分（issue #432）：账号多时只想更新这一个号的余额，
+                不必为它把整池都打一遍上游。 */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-md"
+              title={t("accounts.refreshOneCredits")}
+              disabled={busy}
+              onClick={() => void refreshOneCredits(a.file)}
+            >
+              <Coins className="h-3.5 w-3.5" />
             </Button>
           </>
         )}
         {!paused && hasClearableState && (
           <ConfirmDialog
-            title={t('accounts.forceClearCoolingTitle')}
-            description={t('accounts.forceClearCoolingDesc')}
-            confirmText={t('accounts.forceClearCoolingConfirm')}
+            title={t("accounts.forceClearCoolingTitle")}
+            description={t("accounts.forceClearCoolingDesc")}
+            confirmText={t("accounts.forceClearCoolingConfirm")}
             destructive
-            onConfirm={() => run(
-              a.file,
-              () => accountApi.clearCooling(a.file, groupId),
-              t('accounts.forceClearCoolingDone'),
-              true,
-            )}
+            onConfirm={() =>
+              run(
+                a.file,
+                () => accountApi.clearCooling(a.file, groupId),
+                t("accounts.forceClearCoolingDone"),
+                true,
+              )
+            }
             trigger={
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md text-rose-600 hover:text-rose-700 dark:text-rose-400"
-                title={t('accounts.forceClearCooling')}
+                title={t("accounts.forceClearCooling")}
                 disabled={busy}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -1251,10 +1723,16 @@ export default function AccountsPage() {
             variant="ghost"
             size="icon"
             className={
-              'h-7 w-7 rounded-md ' +
-              (a.cooling ? 'text-sky-600 hover:text-sky-700 dark:text-sky-400' : 'text-sky-500 hover:text-sky-600')
+              "h-7 w-7 rounded-md " +
+              (a.cooling
+                ? "text-sky-600 hover:text-sky-700 dark:text-sky-400"
+                : "text-sky-500 hover:text-sky-600")
             }
-            title={a.cooling ? t('accounts.adjustCooling') : t('accounts.forceCooling')}
+            title={
+              a.cooling
+                ? t("accounts.adjustCooling")
+                : t("accounts.forceCooling")
+            }
             disabled={busy}
             onClick={() => setCoolingTarget(a)}
           >
@@ -1269,7 +1747,7 @@ export default function AccountsPage() {
             variant="ghost"
             size="icon"
             className="h-7 w-7 rounded-md"
-            title={t('accounts.move')}
+            title={t("accounts.move")}
             disabled={busy}
             onClick={() => setMoveTarget(a)}
           >
@@ -1280,55 +1758,98 @@ export default function AccountsPage() {
           <Button
             variant="ghost"
             size="icon"
-            className={'h-7 w-7 rounded-md ' + (selectionPaused
-              ? 'text-sky-600 hover:text-sky-700 dark:text-sky-400'
-              : 'text-sky-500 hover:text-sky-600')}
-            title={selectionPaused ? t('accounts.resumeSelectionTitle') : t('accounts.pauseSelectionTitle')}
+            className={
+              "h-7 w-7 rounded-md " +
+              (selectionPaused
+                ? "text-sky-600 hover:text-sky-700 dark:text-sky-400"
+                : "text-sky-500 hover:text-sky-600")
+            }
+            title={
+              selectionPaused
+                ? t("accounts.resumeSelectionTitle")
+                : t("accounts.pauseSelectionTitle")
+            }
             disabled={busy}
-            onClick={() => run(
-              a.file,
-              () => selectionPaused
-                ? panelApi.resumeAccount(a.uid, groupId)
-                : panelApi.pauseAccount(a.uid, groupId),
-              selectionPaused ? t('accounts.resumedSelection') : t('accounts.pausedSelection'),
-            )}
+            onClick={() =>
+              run(
+                a.file,
+                () =>
+                  selectionPaused
+                    ? panelApi.resumeAccount(a.uid, groupId)
+                    : panelApi.pauseAccount(a.uid, groupId),
+                selectionPaused
+                  ? t("accounts.resumedSelection")
+                  : t("accounts.pausedSelection"),
+              )
+            }
           >
-            {selectionPaused ? <CirclePlay className="h-3.5 w-3.5" /> : <CirclePause className="h-3.5 w-3.5" />}
+            {selectionPaused ? (
+              <CirclePlay className="h-3.5 w-3.5" />
+            ) : (
+              <CirclePause className="h-3.5 w-3.5" />
+            )}
           </Button>
         )}
         <Button
           variant="ghost"
           size="icon"
           className={
-            'h-7 w-7 rounded-md ' +
-            (stopped ? 'text-emerald-600 hover:text-emerald-600' : 'text-amber-600 hover:text-amber-600')
+            "h-7 w-7 rounded-md " +
+            (stopped
+              ? "text-emerald-600 hover:text-emerald-600"
+              : "text-amber-600 hover:text-amber-600")
           }
-          title={isAccountBanned(a) ? t('accounts.bannedHint') : stopped ? t('accounts.enableTitle') : t('accounts.disableTitle')}
+          title={
+            isAccountBanned(a)
+              ? t("accounts.bannedHint")
+              : stopped
+                ? t("accounts.enableTitle")
+                : t("accounts.disableTitle")
+          }
           disabled={busy || isAccountBanned(a)}
-          onClick={() => run(
-            a.file,
-            // 传 `stopped` 的反面：自动禁用的号点这里会走「启用」，后端在启用路径上
-            // 会一并解除系统禁用位（调上游的 revive）——这正是它此前缺的入口。
-            () => accountApi.setDisabled(a.file, !stopped, groupId),
-            // 文案如实反映用的是哪种机制：状态位停用后任务照常，改名停用则全停。
-            stopped ? t('accounts.enabled')
-                    : (viaBit ? t('accounts.manualDisabled') : t('accounts.disabled')),
-          )}
+          onClick={() =>
+            run(
+              a.file,
+              // 传 `stopped` 的反面：自动禁用的号点这里会走「启用」，后端在启用路径上
+              // 会一并解除系统禁用位（调上游的 revive）——这正是它此前缺的入口。
+              () => accountApi.setDisabled(a.file, !stopped, groupId),
+              // 文案如实反映用的是哪种机制：状态位停用后任务照常，改名停用则全停。
+              stopped
+                ? t("accounts.enabled")
+                : viaBit
+                  ? t("accounts.manualDisabled")
+                  : t("accounts.disabled"),
+            )
+          }
         >
-          {stopped ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+          {stopped ? (
+            <Play className="h-3.5 w-3.5" />
+          ) : (
+            <Pause className="h-3.5 w-3.5" />
+          )}
         </Button>
         {/* 账号名放说明里而不是标题：名称可能很长，18px 标题在 380px 弹窗里一折行就挤乱。
             窄屏用 min() 保住两侧 1rem 留白，单写 380px 会在 <412px 的手机上贴满屏幕边缘。 */}
         <ConfirmDialog
-          title={t('accounts.deleteTitle')}
-          description={t('accounts.deleteDesc', {name: a.nickname || a.uid})}
+          title={t("accounts.deleteTitle")}
+          description={t("accounts.deleteDesc", { name: a.nickname || a.uid })}
           contentClassName="max-w-[min(380px,calc(100%-2rem))] sm:max-w-[380px]"
-          confirmText={t('accounts.delete')}
+          confirmText={t("accounts.delete")}
           destructive
-          onConfirm={() => run(a.file, () => accountApi.remove(a.file, groupId),
-                               t('accounts.deleted'))}
+          onConfirm={() =>
+            run(
+              a.file,
+              () => accountApi.remove(a.file, groupId),
+              t("accounts.deleted"),
+            )
+          }
           trigger={
-            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-red-500 hover:text-red-600" title={t('accounts.delete')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-md text-red-500 hover:text-red-600"
+              title={t("accounts.delete")}
+            >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           }
@@ -1342,11 +1863,13 @@ export default function AccountsPage() {
     return (
       <div
         className={
-          'grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold ' +
-          (a.is_expired ? 'bg-muted-foreground/20 text-muted-foreground' : 'bg-primary text-primary-foreground')
+          "grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold " +
+          (a.is_expired
+            ? "bg-muted-foreground/20 text-muted-foreground"
+            : "bg-primary text-primary-foreground")
         }
       >
-        {(a.nickname || '?').charAt(0)}
+        {(a.nickname || "?").charAt(0)}
       </div>
     );
   }
@@ -1356,26 +1879,33 @@ export default function AccountsPage() {
       <AccountRiskWarnings upstreamId={groupId} />
       <PageHeader
         stacked
-        title={t('accounts.title')}
+        title={t("accounts.title")}
         description={
-          realm === 'global'
-            ? t('accounts.descGlobal')
-            : t('accounts.descCn')
+          realm === "global" ? t("accounts.descGlobal") : t("accounts.descCn")
         }
         actions={
           <>
             {/* 「强制重启」= 重启上游容器（确认后执行）。 */}
             {isAdmin && (
               <ConfirmDialog
-                title={t('accounts.restartTitle')}
-                description={t('accounts.restartDesc')}
-                confirmText={t('accounts.restartConfirm')}
+                title={t("accounts.restartTitle")}
+                description={t("accounts.restartDesc")}
+                confirmText={t("accounts.restartConfirm")}
                 onConfirm={restartUpstream}
                 trigger={
-                  <Button variant="outline" size="sm" className="rounded-full" disabled={restarting}>
-                    <Power className={restarting ? 'animate-spin' : ''} />
-                    <span className="hidden sm:inline">{t('accounts.forceRestart')}</span>
-                    <span className="sm:hidden">{t('accounts.restartShort')}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={restarting}
+                  >
+                    <Power className={restarting ? "animate-spin" : ""} />
+                    <span className="hidden sm:inline">
+                      {t("accounts.forceRestart")}
+                    </span>
+                    <span className="sm:hidden">
+                      {t("accounts.restartShort")}
+                    </span>
                   </Button>
                 }
               />
@@ -1391,23 +1921,27 @@ export default function AccountsPage() {
                 className="rounded-full"
                 onClick={refreshCredits}
                 disabled={creditsBusy || !visible.length}
-                title={t('accounts.refreshCreditsTitle')}
+                title={t("accounts.refreshCreditsTitle")}
               >
-                <Coins className={creditsBusy ? 'animate-pulse' : ''} />
-                <span className="hidden sm:inline">{t('accounts.refreshCredits')}</span>
-                <span className="sm:hidden">{t('accounts.creditsShort')}</span>
+                <Coins className={creditsBusy ? "animate-pulse" : ""} />
+                <span className="hidden sm:inline">
+                  {t("accounts.refreshCredits")}
+                </span>
+                <span className="sm:hidden">{t("accounts.creditsShort")}</span>
               </Button>
             )}
             {/* 全池脚本动作（与内嵌面板 *_all 端点同源）。活跃/旅行只对国内版账号
                 有实际效果，国际版会被上游跳过；保活/余额两域都适用。 */}
             {isAdmin && (
               <>
-                {([
-                  ['activity', Activity],
-                  ['keepalive', RefreshCw],
-                  ['travel', Plane],
-                  ['balance', Wallet],
-                ] as const).map(([kind, Icon]) => (
+                {(
+                  [
+                    ["activity", Activity],
+                    ["keepalive", RefreshCw],
+                    ["travel", Plane],
+                    ["balance", Wallet],
+                  ] as const
+                ).map(([kind, Icon]) => (
                   <Button
                     key={kind}
                     size="sm"
@@ -1417,8 +1951,12 @@ export default function AccountsPage() {
                     disabled={poolTaskBusy !== null || !visible.length}
                     title={t(`accounts.poolTask_${kind}`)}
                   >
-                    <Icon className={poolTaskBusy === kind ? 'animate-pulse' : ''} />
-                    <span className="hidden lg:inline">{t(`accounts.poolTask_${kind}`)}</span>
+                    <Icon
+                      className={poolTaskBusy === kind ? "animate-pulse" : ""}
+                    />
+                    <span className="hidden lg:inline">
+                      {t(`accounts.poolTask_${kind}`)}
+                    </span>
                   </Button>
                 ))}
               </>
@@ -1433,11 +1971,17 @@ export default function AccountsPage() {
                 className="rounded-full"
                 onClick={refreshAllTokens}
                 disabled={refreshTokensBusy || !visible.length}
-                title={t('accounts.refreshTokensTitle')}
+                title={t("accounts.refreshTokensTitle")}
               >
-                <RefreshCw className={refreshTokensBusy ? 'animate-spin' : ''} />
-                <span className="hidden sm:inline">{t('accounts.refreshTokens')}</span>
-                <span className="sm:hidden">{t('accounts.refreshTokensShort')}</span>
+                <RefreshCw
+                  className={refreshTokensBusy ? "animate-spin" : ""}
+                />
+                <span className="hidden sm:inline">
+                  {t("accounts.refreshTokens")}
+                </span>
+                <span className="sm:hidden">
+                  {t("accounts.refreshTokensShort")}
+                </span>
               </Button>
             )}
             {isAdmin && (
@@ -1447,11 +1991,13 @@ export default function AccountsPage() {
                 className="rounded-full"
                 onClick={() => setProbeOpen(true)}
                 disabled={!visible.length}
-                title={t('accounts.probeTitle')}
+                title={t("accounts.probeTitle")}
               >
                 <ScanSearch />
-                <span className="hidden sm:inline">{t('accounts.probeShort')}</span>
-                <span className="sm:hidden">{t('accounts.probeShort')}</span>
+                <span className="hidden sm:inline">
+                  {t("accounts.probeShort")}
+                </span>
+                <span className="sm:hidden">{t("accounts.probeShort")}</span>
               </Button>
             )}
             {/* 「全部签到」仅国内版显示：国际版**没有签到体系**（上游调度器对
@@ -1463,7 +2009,7 @@ export default function AccountsPage() {
                   更好：重复点击本来就不该发生，让按钮自己说出原因，比点完再报错省一次往返。
                 判据 pendingCheckin 与每行签到按钮的可见条件一致，不会出现
                 「按钮说还有 1 个、列表里却找不到那个号」的矛盾。 */}
-            {isAdmin && realm === 'cn' && (
+            {isAdmin && realm === "cn" && (
               <Button
                 size="sm"
                 variant="outline"
@@ -1472,14 +2018,20 @@ export default function AccountsPage() {
                 disabled={checkinAllBusy || pendingCheckin === 0}
                 title={
                   pendingCheckin === 0
-                    ? t('accounts.checkinAllNoneTitle')
-                    : t('accounts.checkinAllTitle', {n: pendingCheckin})
+                    ? t("accounts.checkinAllNoneTitle")
+                    : t("accounts.checkinAllTitle", { n: pendingCheckin })
                 }
               >
-                <CalendarCheck className={checkinAllBusy ? 'animate-pulse' : ''} />
-                {pendingCheckin === 0 ? t('accounts.checkinAllNone') : t('accounts.checkinAll')}
+                <CalendarCheck
+                  className={checkinAllBusy ? "animate-pulse" : ""}
+                />
+                {pendingCheckin === 0
+                  ? t("accounts.checkinAllNone")
+                  : t("accounts.checkinAll")}
                 {pendingCheckin > 0 && (
-                  <span className="tabular-nums opacity-70">{pendingCheckin}</span>
+                  <span className="tabular-nums opacity-70">
+                    {pendingCheckin}
+                  </span>
                 )}
               </Button>
             )}
@@ -1490,12 +2042,14 @@ export default function AccountsPage() {
                   variant="outline"
                   className="rounded-full"
                   onClick={() => setQueueOpen(true)}
-                  title={t('accounts.reloginQueueTitleTip')}
+                  title={t("accounts.reloginQueueTitleTip")}
                 >
                   <Users className="h-3.5 w-3.5" />
-                  <span>{t('accounts.reloginQueueTitle')}</span>
+                  <span>{t("accounts.reloginQueueTitle")}</span>
                   {blockedCount > 0 && (
-                    <span className="tabular-nums font-semibold opacity-80">{blockedCount}</span>
+                    <span className="tabular-nums font-semibold opacity-80">
+                      {blockedCount}
+                    </span>
                   )}
                 </Button>
                 {/* 新功能角标（issue 约定：为新 UI 功能加红色 NEW 角标，稳定后移除）。
@@ -1509,18 +2063,30 @@ export default function AccountsPage() {
               </span>
             )}
             {isAdmin && (
-              <UploadAccountsButton upstreamId={groupId} groups={groups} onSuccess={reloadAll} />
+              <UploadAccountsButton
+                upstreamId={groupId}
+                groups={groups}
+                onSuccess={reloadAll}
+              />
             )}
             {/* 批量导入令牌：用户手里常常只有一张 uid,refresh_token 的表，没有可上传的
                 文件。与上面的「导入/导出账号」并列，不是替代 —— 那个吃文件（accessToken
                 直接落盘），这个只信 refreshToken（后端逐条当场换新）。 */}
             {isAdmin && (
-              <ImportTokensButton upstreamId={groupId} groups={groups} onSuccess={reloadAll} />
+              <ImportTokensButton
+                upstreamId={groupId}
+                groups={groups}
+                onSuccess={reloadAll}
+              />
             )}
             {isAdmin && (
-              <Button size="sm" className="rounded-full" onClick={() => setAddOpen(true)}>
+              <Button
+                size="sm"
+                className="rounded-full"
+                onClick={() => setAddOpen(true)}
+              >
                 <Plus />
-                {t('accounts.addAccount')}
+                {t("accounts.addAccount")}
               </Button>
             )}
           </>
@@ -1541,58 +2107,64 @@ export default function AccountsPage() {
       <PageSectionTabs />
 
       <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant={groupId == null ? 'default' : 'outline'}
-            size="sm"
-            className="rounded-full"
-            onClick={() => setGroupId(null)}
-          >
-            {t('accounts.groupDefault')}
-          </Button>
-          {groups
-            .filter((g) => !g.is_default && g.id != null)
-            .map((g) => (
-              <Button
-                key={g.id}
-                variant={groupId === g.id ? 'default' : 'outline'}
-                size="sm"
-                className="rounded-full"
-                onClick={() => setGroupId(g.id as number)}
-              >
-                {g.name}
-                {!g.enabled ? t('accounts.groupDisabledSuffix') : ''}
-              </Button>
-            ))}
-          {isAdmin && (
+        <Button
+          variant={groupId == null ? "default" : "outline"}
+          size="sm"
+          className="rounded-full"
+          onClick={() => setGroupId(null)}
+        >
+          {t("accounts.groupDefault")}
+        </Button>
+        {groups
+          .filter((g) => !g.is_default && g.id != null)
+          .map((g) => (
             <Button
-              variant="ghost"
+              key={g.id}
+              variant={groupId === g.id ? "default" : "outline"}
               size="sm"
               className="rounded-full"
-              onClick={() => setGroupDialogOpen(true)}
+              onClick={() => setGroupId(g.id as number)}
             >
-              <Plus className="h-3.5 w-3.5" />
-              {t('accounts.groupAdd')}
+              {g.name}
+              {!g.enabled ? t("accounts.groupDisabledSuffix") : ""}
             </Button>
-          )}
-          {isAdmin && groupId != null && (
-            <ConfirmDialog
-              title={t('accounts.groupDeleteTitle', {name: groupInfo?.name || ''})}
-              description={t('accounts.groupDeleteDesc')}
-              confirmText={t('accounts.groupDelete')}
-              destructive
-              onConfirm={() => deleteGroup()}
-              trigger={
-                <Button variant="ghost" size="sm" className="rounded-full text-destructive">
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {t('accounts.groupDelete')}
-                </Button>
-              }
-            />
-          )}
+          ))}
+        {isAdmin && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="rounded-full"
+            onClick={() => setGroupDialogOpen(true)}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("accounts.groupAdd")}
+          </Button>
+        )}
+        {isAdmin && groupId != null && (
+          <ConfirmDialog
+            title={t("accounts.groupDeleteTitle", {
+              name: groupInfo?.name || "",
+            })}
+            description={t("accounts.groupDeleteDesc")}
+            confirmText={t("accounts.groupDelete")}
+            destructive
+            onConfirm={() => deleteGroup()}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-full text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("accounts.groupDelete")}
+              </Button>
+            }
+          />
+        )}
       </div>
       {groupInfo && !groupInfo.manageable && groupId != null && (
         <p className="px-1 text-[11px] leading-4 text-muted-foreground">
-          {t('accounts.groupNoDir', {name: groupInfo.name})}
+          {t("accounts.groupNoDir", { name: groupInfo.name })}
         </p>
       )}
 
@@ -1602,12 +2174,17 @@ export default function AccountsPage() {
         <div className="flex items-start gap-2.5 rounded-2xl bg-amber-500/10 px-3.5 py-3 ring-1 ring-amber-500/20">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <div className="min-w-0 space-y-1">
-            <div className="text-xs font-medium">{t('accounts.sharedInstanceTitle')}</div>
+            <div className="text-xs font-medium">
+              {t("accounts.sharedInstanceTitle")}
+            </div>
             <p className="text-[11px] leading-4 text-muted-foreground">
-              {t('accounts.sharedInstanceHint')}
+              {t("accounts.sharedInstanceHint")}
             </p>
-            <Link href="/settings" className="inline-block text-[11px] text-blue-500 hover:underline">
-              {t('accounts.sharedInstanceAction')}
+            <Link
+              href="/settings"
+              className="inline-block text-[11px] text-blue-500 hover:underline"
+            >
+              {t("accounts.sharedInstanceAction")}
             </Link>
           </div>
         </div>
@@ -1618,17 +2195,26 @@ export default function AccountsPage() {
           以及它会让界面上的哪个地方失真。 */}
       {/* 首屏成功之后**刷新失败**：以前完全无声，界面继续显示旧列表，用户以为
           看到的是最新的。首屏失败另有整页/骨架分支，这里只报「刷新没成功」。 */}
-      {!isInitialLoading && !isInitialFailed && 'pool' in errors && (
-        <LoadError message={t('accounts.refreshFailed')} onRetry={reload} />
+      {!isInitialLoading && !isInitialFailed && "pool" in errors && (
+        <LoadError message={t("accounts.refreshFailed")} onRetry={reload} />
       )}
       {upstreamFailed && (
-        <LoadError message={t('accounts.upstreamStatusFailed')} onRetry={reload} />
+        <LoadError
+          message={t("accounts.upstreamStatusFailed")}
+          onRetry={reload}
+        />
       )}
       {groupsFailed && (
-        <LoadError message={t('accounts.groupsFailed')} onRetry={groupList.reload} />
+        <LoadError
+          message={t("accounts.groupsFailed")}
+          onRetry={groupList.reload}
+        />
       )}
       {creditsFailed && (
-        <LoadError message={t('accounts.creditsAutoFailed')} onRetry={refreshCredits} />
+        <LoadError
+          message={t("accounts.creditsAutoFailed")}
+          onRetry={refreshCredits}
+        />
       )}
 
       {/* 账号池：首屏还没取到就渲染骨架，取不到就给错误态 + 重试。
@@ -1637,11 +2223,12 @@ export default function AccountsPage() {
           （换的是数据集），那时确实该显示骨架。
           这一块**不**早返回整页：分组切换条必须一直可用，否则某一组的账号取不到时
           用户连切回默认分组自救都做不到。 */}
-      {(isInitialFailed || isInitialLoading) && (
-        isInitialFailed
-          ? <LoadError variant="page" onRetry={reload} />
-          : <AccountsSkeleton />
-      )}
+      {(isInitialFailed || isInitialLoading) &&
+        (isInitialFailed ? (
+          <LoadError variant="page" onRetry={reload} />
+        ) : (
+          <AccountsSkeleton />
+        ))}
 
       {/* 检索与状态筛选（P1-3）。账号还没取到时不渲染：那会儿计数全是 0，
           摆出来等于说「一个账号都没有」。
@@ -1654,142 +2241,238 @@ export default function AccountsPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={q}
-                onChange={(e) => { setQ(e.target.value); setPage(1); }}
-                placeholder={t('accounts.searchPlaceholder')}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={t("accounts.searchPlaceholder")}
                 className="h-9 bg-background pl-8"
               />
             </div>
             <div className="-mx-0.5 flex flex-wrap items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5">
               <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
                 <Coins className="h-3.5 w-3.5" />
-                {t('accounts.colStatus')}
+                {t("accounts.colStatus")}
               </span>
-              {(['all', ...AVAILABILITY_GROUPS] as const).map((g) => (
+              {(["all", ...AVAILABILITY_GROUPS] as const).map((g) => (
                 <Button
                   key={g}
-                  variant={statusGroup === g ? 'default' : 'outline'}
+                  variant={statusGroup === g ? "default" : "outline"}
                   size="sm"
                   className="h-7 shrink-0 rounded-full px-2.5 text-[11px]"
-                  onClick={() => { setStatusGroup(g); setPage(1); }}
+                  onClick={() => {
+                    setStatusGroup(g);
+                    setPage(1);
+                  }}
                 >
-                  {g === 'all' ? t('common.all') : t(availabilityGroupLabelKey(g))}
-                  <span className="ml-1 tabular-nums opacity-70">{counts[g]}</span>
+                  {g === "all"
+                    ? t("common.all")
+                    : t(availabilityGroupLabelKey(g))}
+                  <span className="ml-1 tabular-nums opacity-70">
+                    {counts[g]}
+                  </span>
                 </Button>
               ))}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
-              <Select value={sort} onValueChange={(v) => {
-                setSort(v as SortKey); setSortDirection(v === 'added' ? 'desc' : 'asc'); setPage(1);
-              }}>
-                <SelectTrigger className="h-9 w-[150px] bg-background" aria-label={t('accounts.sortLabel')}><SelectValue /></SelectTrigger>
+              <Select
+                value={sort}
+                onValueChange={(v) => {
+                  setSort(v as SortKey);
+                  setSortDirection(v === "added" ? "desc" : "asc");
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger
+                  className="h-9 w-[150px] bg-background"
+                  aria-label={t("accounts.sortLabel")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="default">{t('accounts.sortDefault')}</SelectItem>
-                  <SelectItem value="remain">{t('accounts.sortRemain')}</SelectItem>
-                  <SelectItem value="credits">{t('accounts.sortCredits')}</SelectItem>
-                  <SelectItem value="added">{t('accounts.sortAdded')}</SelectItem>
+                  <SelectItem value="default">
+                    {t("accounts.sortDefault")}
+                  </SelectItem>
+                  <SelectItem value="manual">
+                    {t("accounts.sortManual")}
+                  </SelectItem>
+                  <SelectItem value="remain">
+                    {t("accounts.sortRemain")}
+                  </SelectItem>
+                  <SelectItem value="credits">
+                    {t("accounts.sortCredits")}
+                  </SelectItem>
+                  <SelectItem value="added">
+                    {t("accounts.sortAdded")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={profileFilter} onValueChange={(v) => { setProfileFilter(v as 'all' | Profile); setPage(1); }}>
-                <SelectTrigger className="h-9 w-[150px] bg-background" aria-label={t('accounts.profileFilterLabel')}><SelectValue /></SelectTrigger>
+              <Select
+                value={profileFilter}
+                onValueChange={(v) => {
+                  setProfileFilter(v as "all" | Profile);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger
+                  className="h-9 w-[150px] bg-background"
+                  aria-label={t("accounts.profileFilterLabel")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t('accounts.profileFilterAll')}</SelectItem>
+                  <SelectItem value="all">
+                    {t("accounts.profileFilterAll")}
+                  </SelectItem>
                   {PROFILES.map((p) => (
-                    <SelectItem key={p} value={p}>{p}</SelectItem>
+                    <SelectItem key={p} value={p}>
+                      {p}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {sort !== 'default' && (
-                <Button variant="outline" size="sm" className="h-9 gap-1.5"
-                  aria-label={t('accounts.sortDirectionToggle', {direction: t(sortDirection === 'asc' ? 'accounts.sortAscending' : 'accounts.sortDescending')})}
-                  onClick={() => { setSortDirection(d => d === 'asc' ? 'desc' : 'asc'); setPage(1); }}>
-                  {sortDirection === 'asc' ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
-                  {t(sortDirection === 'asc' ? 'accounts.sortAscending' : 'accounts.sortDescending')}
+              {sort !== "default" && sort !== "manual" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5"
+                  aria-label={t("accounts.sortDirectionToggle", {
+                    direction: t(
+                      sortDirection === "asc"
+                        ? "accounts.sortAscending"
+                        : "accounts.sortDescending",
+                    ),
+                  })}
+                  onClick={() => {
+                    setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+                    setPage(1);
+                  }}
+                >
+                  {sortDirection === "asc" ? (
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  )}
+                  {t(
+                    sortDirection === "asc"
+                      ? "accounts.sortAscending"
+                      : "accounts.sortDescending",
+                  )}
                 </Button>
               )}
             </div>
           </div>
-          {sort === 'added' && <p className="mt-2 text-xs text-muted-foreground">{t('accounts.sortAddedHint')}</p>}
+          {sort === "added" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("accounts.sortAddedHint")}
+            </p>
+          )}
+          {sort === "manual" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("accounts.sortManualHint")}
+            </p>
+          )}
         </section>
       )}
 
       {accounts && (
-      <section className="overflow-hidden rounded-[20px] bg-muted">
-        {/* 手机端：卡片列表。表格 6 列在窄屏需要横向滚动，读一行要来回拖，
+        <section className="overflow-hidden rounded-[20px] bg-muted">
+          {/* 手机端：卡片列表。表格 6 列在窄屏需要横向滚动，读一行要来回拖，
             改为纵向卡片后信息一眼可见 */}
-        <div className="divide-y divide-border/40 md:hidden">
-          {paged.rows.map((a) => (
-            <div key={a.file} className="space-y-2.5 px-3.5 py-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {renderAvatar(a)}
-                  <div className="min-w-0">
-                    {noteText(a) ? (
-                      <>
-                        <div
-                          className={
-                            'truncate text-sm font-medium ' + (a.is_expired ? 'text-muted-foreground' : '')
-                          }
-                          title={noteText(a)}
-                        >
-                          {noteText(a)}
-                        </div>
-                        <div className="truncate text-[11px] text-muted-foreground">
-                          {a.nickname || t('accounts.unnamed')}
-                          <span className="ml-1.5 font-mono opacity-80">{a.uid}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div
-                          className={
-                            'truncate text-sm font-medium ' + (a.is_expired ? 'text-muted-foreground' : '')
-                          }
-                        >
-                          {a.nickname || t('accounts.unnamed')}
-                        </div>
-                        <div className="truncate font-mono text-[11px] text-muted-foreground">{a.uid}</div>
-                      </>
-                    )}
+          <div className="divide-y divide-border/40 md:hidden">
+            {paged.rows.map((a) => (
+              <div key={a.file} className="space-y-2.5 px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {renderAvatar(a)}
+                    <div className="min-w-0">
+                      {noteText(a) ? (
+                        <>
+                          <div
+                            className={
+                              "truncate text-sm font-medium " +
+                              (a.is_expired ? "text-muted-foreground" : "")
+                            }
+                            title={noteText(a)}
+                          >
+                            {noteText(a)}
+                          </div>
+                          <div className="truncate text-[11px] text-muted-foreground">
+                            {a.nickname || t("accounts.unnamed")}
+                            <span className="ml-1.5 font-mono opacity-80">
+                              {a.uid}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div
+                            className={
+                              "truncate text-sm font-medium " +
+                              (a.is_expired ? "text-muted-foreground" : "")
+                            }
+                          >
+                            {a.nickname || t("accounts.unnamed")}
+                          </div>
+                          <div className="truncate font-mono text-[11px] text-muted-foreground">
+                            {a.uid}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {renderStatus(a)}
+                    {renderModelLimit(a)}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-1.5">
-                  {renderStatus(a)}
-                  {renderModelLimit(a)}
-                </div>
-              </div>
 
-              {/* 封禁原因直接铺出来：移动端没有 hover，title 提示不可见（用户实测反馈）。
+                {/* 封禁原因直接铺出来：移动端没有 hover，title 提示不可见（用户实测反馈）。
                   管理员额外给出解禁出路 —— 与桌面端徽章的悬停提示同一套文案。 */}
-              {availabilityOf(a) === 'disabled' && (a.disabled_reason || isAdmin) && (
-                <div className="text-[11px] leading-4 text-rose-600 dark:text-rose-400">
-                  {a.disabled_reason
-                    ? t('accounts.disabledReason', {reason: disabledReasonText(a)})
-                    : t('accounts.badgeDisabled')}
-                  {isAdmin && (
-                    <span className="text-muted-foreground"> · {isAccountBanned(a) ? t('accounts.bannedHint') : reloginHint}</span>
+                {availabilityOf(a) === "disabled" &&
+                  (a.disabled_reason || isAdmin) && (
+                    <div className="text-[11px] leading-4 text-rose-600 dark:text-rose-400">
+                      {a.disabled_reason
+                        ? t("accounts.disabledReason", {
+                            reason: disabledReasonText(a),
+                          })
+                        : t("accounts.badgeDisabled")}
+                      {isAdmin && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          ·{" "}
+                          {isAccountBanned(a)
+                            ? t("accounts.bannedHint")
+                            : reloginHint}
+                        </span>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
 
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Coins className="h-3.5 w-3.5 text-muted-foreground" />
-                  {renderCredits(a)}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Coins className="h-3.5 w-3.5 text-muted-foreground" />
+                    {renderCredits(a)}
+                  </div>
+                  {renderExpiry(a)}
                 </div>
-                {renderExpiry(a)}
+
+                {hasProxyUi && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">
+                      {t("accounts.proxyLine")}
+                    </span>
+                    {renderProxy(a)}
+                  </div>
+                )}
+                {isAdmin && renderActions(a)}
               </div>
+            ))}
+          </div>
 
-              {hasProxyUi && (
-                <div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">{t('accounts.proxyLine')}</span>{renderProxy(a)}</div>
-              )}
-              {isAdmin && renderActions(a)}
-            </div>
-          ))}
-        </div>
-
-        {/* 桌面端：表格 */}
-        {/* 桌面端表格：固定列宽（table-fixed）+ UID 单行省略。
+          {/* 桌面端：表格 */}
+          {/* 桌面端表格：固定列宽（table-fixed）+ UID 单行省略。
             此前这里是 auto 布局，列宽由内容撑开 —— UID 是 36 字符的 UUID、
             操作列最多有 11 个图标按钮，两者加起来必然把表格推宽，于是容器
             （Table 组件自带的 overflow-x-auto）出现横向滚动条，用户每次都要
@@ -1799,100 +2482,165 @@ export default function AccountsPage() {
             注意：表头与表体的列数/列宽必须一致，且所有列宽合计 100%。
             多出的表体单元格没有表头列宽，会被 table-fixed 压成 0，
             操作按钮随即被 td 的 overflow-hidden 裁掉。 */}
-        <div className="hidden md:block">
-        <Table className="table-fixed wb-first-left [&_td]:overflow-hidden">
-          <TableHeader>
-            <TableRow className="border-b border-border/60 hover:bg-transparent">
-              <TableHead className="w-[17%] pl-4 text-[11px] text-muted-foreground">{t('accounts.colNickname')}</TableHead>
-              <TableHead className="w-[10%] text-[11px] text-muted-foreground">UID</TableHead>
-              <TableHead className="w-[11%] text-[11px] text-muted-foreground">{t('accounts.colStatus')}</TableHead>
-              <TableHead className="w-[8%] text-[11px] text-muted-foreground">{t('accounts.colProfile')}</TableHead>
-              <TableHead className="w-[10%] text-[11px] text-muted-foreground">{t('metric.credits')}</TableHead>
-              <TableHead className="w-[8%] text-[11px] text-muted-foreground">{t('accounts.colExpiry')}</TableHead>
-              {hasProxyUi && <TableHead className="w-[9%] text-[11px] text-muted-foreground">{t('accounts.proxyLine')}</TableHead>}
-              {isAdmin && <TableHead className="w-[27%] whitespace-nowrap pr-4 text-right text-[11px] text-muted-foreground">{t('accounts.colActions')}</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((a) => (
-              <TableRow key={a.file} className="border-b border-border/40">
-                <TableCell className="pl-4">
-                  <div className="flex items-center gap-2.5">
-                    {renderAvatar(a)}
-                    <div className="min-w-0">
-                      {noteText(a) ? (
-                        <>
-                          <div className={'truncate text-sm font-medium ' + (a.is_expired ? 'text-muted-foreground' : '')} title={noteText(a)}>
-                            {noteText(a)}
+          <div className="hidden md:block">
+            <Table className="table-fixed wb-first-left [&_td]:overflow-hidden">
+              <TableHeader>
+                <TableRow className="border-b border-border/60 hover:bg-transparent">
+                  <TableHead className="w-[17%] pl-4 text-[11px] text-muted-foreground">
+                    {t("accounts.colNickname")}
+                  </TableHead>
+                  <TableHead className="w-[10%] text-[11px] text-muted-foreground">
+                    UID
+                  </TableHead>
+                  <TableHead className="w-[11%] text-[11px] text-muted-foreground">
+                    {t("accounts.colStatus")}
+                  </TableHead>
+                  <TableHead className="w-[8%] text-[11px] text-muted-foreground">
+                    {t("accounts.colProfile")}
+                  </TableHead>
+                  <TableHead className="w-[10%] text-[11px] text-muted-foreground">
+                    {t("metric.credits")}
+                  </TableHead>
+                  <TableHead className="w-[8%] text-[11px] text-muted-foreground">
+                    {t("accounts.colExpiry")}
+                  </TableHead>
+                  {hasProxyUi && (
+                    <TableHead className="w-[9%] text-[11px] text-muted-foreground">
+                      {t("accounts.proxyLine")}
+                    </TableHead>
+                  )}
+                  {isAdmin && (
+                    <TableHead className="w-[27%] whitespace-nowrap pr-4 text-right text-[11px] text-muted-foreground">
+                      {t("accounts.colActions")}
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paged.rows.map((a) => (
+                  <TableRow
+                    key={a.file}
+                    data-uid={a.uid}
+                    className={
+                      "border-b border-border/40" +
+                      (draggingUid === a.uid
+                        ? " bg-primary/10 outline-2 -outline-offset-2 outline-primary/50"
+                        : "")
+                    }
+                  >
+                    <TableCell
+                      className={
+                        "pl-4" +
+                        (isAdmin && sort === "manual" ? " cursor-grab" : "")
+                      }
+                      onPointerDown={(e) => handleDragPointerDown(e, a)}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {renderAvatar(a)}
+                        <div className="min-w-0">
+                          {noteText(a) ? (
+                            <>
+                              <div
+                                className={
+                                  "truncate text-sm font-medium " +
+                                  (a.is_expired ? "text-muted-foreground" : "")
+                                }
+                                title={noteText(a)}
+                              >
+                                {noteText(a)}
+                              </div>
+                              <div className="truncate text-[11px] text-muted-foreground">
+                                {a.nickname || t("accounts.unnamed")}
+                                <span className="ml-1.5 font-mono opacity-80">
+                                  {a.uid}
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <div
+                              className={
+                                "truncate text-sm font-medium " +
+                                (a.is_expired ? "text-muted-foreground" : "")
+                              }
+                            >
+                              {a.nickname || t("accounts.unnamed")}
+                            </div>
+                          )}
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className={
+                            "shrink-0 rounded-md px-1.5 py-0 text-[10px] " +
+                            (accountRealm(a) === "global"
+                              ? "bg-sky-500/10 text-sky-700 dark:text-sky-400"
+                              : "")
+                          }
+                        >
+                          {realmLabel(accountRealm(a))}
+                        </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {/* 固定列宽下 UID（36 字符 UUID）装不满整行，省略号收尾 +
+                      title 保留全文，鼠标悬停可看完整值（复制按钮在详情里）。 */}
+                      <div className="truncate" title={a.uid}>
+                        {a.uid}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5 [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal">
+                        {renderStatus(a)}
+                        {a.checkin_plan_at && (
+                          <div
+                            className="w-full text-[10px] text-muted-foreground"
+                            title={a.checkin_state || "pending"}
+                          >
+                            {a.checkin_state === "done"
+                              ? "✓ "
+                              : a.checkin_state === "failed"
+                                ? "! "
+                                : "⏱ "}
+                            {fmtDateTime(Date.parse(a.checkin_plan_at) / 1000)}
+                            {a.checkin_attempts
+                              ? ` · ${a.checkin_attempts}`
+                              : ""}
                           </div>
-                          <div className="truncate text-[11px] text-muted-foreground">
-                            {a.nickname || t('accounts.unnamed')}
-                            <span className="ml-1.5 font-mono opacity-80">{a.uid}</span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className={'truncate text-sm font-medium ' + (a.is_expired ? 'text-muted-foreground' : '')}>
-                          {a.nickname || t('accounts.unnamed')}
+                        )}
+                      </div>
+                      {/* 状态与模型受限入口分行显示，详情点击展开。 */}
+                      {renderModelLimit(a) && (
+                        <div className="mt-1 max-w-full">
+                          {renderModelLimit(a)}
                         </div>
                       )}
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className={
-                        'shrink-0 rounded-md px-1.5 py-0 text-[10px] ' +
-                        (accountRealm(a) === 'global'
-                          ? 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
-                          : '')
-                      }
-                    >
-                      {realmLabel(accountRealm(a))}
-                    </Badge>
-                  </div>
-                </TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">
-                  {/* 固定列宽下 UID（36 字符 UUID）装不满整行，省略号收尾 +
-                      title 保留全文，鼠标悬停可看完整值（复制按钮在详情里）。 */}
-                  <div className="truncate" title={a.uid}>{a.uid}</div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap items-center gap-1.5 [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal">
-                    {renderStatus(a)}
-                    {a.checkin_plan_at && (
-                      <div
-                        className="w-full text-[10px] text-muted-foreground"
-                        title={a.checkin_state || 'pending'}
-                      >
-                        {a.checkin_state === 'done' ? '✓ ' : a.checkin_state === 'failed' ? '! ' : '⏱ '}
-                        {fmtDateTime(Date.parse(a.checkin_plan_at) / 1000)}
-                        {a.checkin_attempts ? ` · ${a.checkin_attempts}` : ''}
-                      </div>
+                    </TableCell>
+                    <TableCell className="text-[11px]">
+                      {a.effective_profile ? (
+                        <Badge
+                          variant="secondary"
+                          className="rounded-md font-mono text-[10px]"
+                        >
+                          {a.effective_profile}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>{renderCredits(a)}</TableCell>
+                    <TableCell>{renderExpiry(a)}</TableCell>
+                    {hasProxyUi && <TableCell>{renderProxy(a)}</TableCell>}
+                    {isAdmin && (
+                      <TableCell className="whitespace-nowrap">
+                        {renderActions(a)}
+                      </TableCell>
                     )}
-                  </div>
-                  {/* 状态与模型受限入口分行显示，详情点击展开。 */}
-                  {renderModelLimit(a) && (
-                    <div className="mt-1 max-w-full">{renderModelLimit(a)}</div>
-                  )}
-                </TableCell>
-                <TableCell className="text-[11px]">
-                  {a.effective_profile ? (
-                    <Badge variant="secondary" className="rounded-md font-mono text-[10px]">
-                      {a.effective_profile}
-                    </Badge>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell>{renderCredits(a)}</TableCell>
-                <TableCell>{renderExpiry(a)}</TableCell>
-                {hasProxyUi && <TableCell>{renderProxy(a)}</TableCell>}
-                {isAdmin && <TableCell className="whitespace-nowrap">{renderActions(a)}</TableCell>}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        </div>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-        {/*
+          {/*
           「看不到账号」有三种原因，**必须分开说**——它们要用户做的事完全不同：
             ① 一个账号都没有 → 去添加（原来只有这一种说法）
             ② 有账号，但都不是当前版本的 → 去切版本。原来说的是「暂无账号」，
@@ -1901,84 +2649,106 @@ export default function AccountsPage() {
             ③ 有账号，被搜索/状态筛选滤掉了 → 去清筛选。说「暂无账号」更糟：
                账号明明在，只是被他自己刚才的筛选挡住了。
         */}
-        {noAccountsAtAll ? (
-          <EmptyState
-            icon={Users}
-            title={t('accounts.emptyTitle')}
-            description={isAdmin ? t('accounts.emptyDescAdmin') : t('accounts.emptyDescViewer')}
-            className="flex flex-col items-center justify-center py-16 text-center"
-          >
-            {isAdmin && (
-              <Button className="mt-4 rounded-full" onClick={() => setAddOpen(true)}>
-                <Plus />
-                {t('accounts.addAccount')}
+          {noAccountsAtAll ? (
+            <EmptyState
+              icon={Users}
+              title={t("accounts.emptyTitle")}
+              description={
+                isAdmin
+                  ? t("accounts.emptyDescAdmin")
+                  : t("accounts.emptyDescViewer")
+              }
+              className="flex flex-col items-center justify-center py-16 text-center"
+            >
+              {isAdmin && (
+                <Button
+                  className="mt-4 rounded-full"
+                  onClick={() => setAddOpen(true)}
+                >
+                  <Plus />
+                  {t("accounts.addAccount")}
+                </Button>
+              )}
+            </EmptyState>
+          ) : noAccountsInRealm ? (
+            <EmptyState
+              icon={Users}
+              title={t("accounts.emptyRealmTitle", { realm: realmName })}
+              description={t("accounts.emptyRealmDesc")}
+              className="flex flex-col items-center justify-center py-16 text-center"
+            />
+          ) : noMatch ? (
+            <EmptyState
+              icon={Search}
+              title={t("accounts.noMatchTitle")}
+              description={t("accounts.noMatchDesc")}
+              className="flex flex-col items-center justify-center py-16 text-center"
+            >
+              <Button
+                variant="outline"
+                className="mt-4 rounded-full"
+                onClick={clearListFilters}
+              >
+                {t("accounts.clearFilters")}
               </Button>
-            )}
-          </EmptyState>
-        ) : noAccountsInRealm ? (
-          <EmptyState
-            icon={Users}
-            title={t('accounts.emptyRealmTitle', {realm: realmName})}
-            description={t('accounts.emptyRealmDesc')}
-            className="flex flex-col items-center justify-center py-16 text-center"
-          />
-        ) : noMatch ? (
-          <EmptyState
-            icon={Search}
-            title={t('accounts.noMatchTitle')}
-            description={t('accounts.noMatchDesc')}
-            className="flex flex-col items-center justify-center py-16 text-center"
-          >
-            <Button variant="outline" className="mt-4 rounded-full" onClick={clearListFilters}>
-              {t('accounts.clearFilters')}
-            </Button>
-          </EmptyState>
-        ) : null}
+            </EmptyState>
+          ) : null}
 
-        {/* 页码条只在不止一页时出现——小池子（绝大多数部署）看不到多余控件 */}
-        {paged.pages > 1 && (
-          <div className="flex items-center justify-between border-t border-border/40 px-4 py-3">
-            <div className="text-[11px] text-muted-foreground">
-              {t('accounts.pageInfo', {total: paged.total, page: paged.page, pages: paged.pages})}
+          {/* 页码条只在不止一页时出现——小池子（绝大多数部署）看不到多余控件 */}
+          {paged.pages > 1 && (
+            <div className="flex items-center justify-between border-t border-border/40 px-4 py-3">
+              <div className="text-[11px] text-muted-foreground">
+                {t("accounts.pageInfo", {
+                  total: paged.total,
+                  page: paged.page,
+                  pages: paged.pages,
+                })}
+              </div>
+              <div className="flex gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-md"
+                  aria-label={t("common.previousPage")}
+                  disabled={paged.page <= 1}
+                  onClick={() => setPage(paged.page - 1)}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-md"
+                  aria-label={t("common.nextPage")}
+                  disabled={paged.page >= paged.pages}
+                  onClick={() => setPage(paged.page + 1)}
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
-            <div className="flex gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7 rounded-md"
-                aria-label={t('common.previousPage')}
-                disabled={paged.page <= 1}
-                onClick={() => setPage(paged.page - 1)}
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7 rounded-md"
-                aria-label={t('common.nextPage')}
-                disabled={paged.page >= paged.pages}
-                onClick={() => setPage(paged.page + 1)}
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
       )}
 
       {/* 签到与任务记录已独立成页（账号一多，堆在本页会越滑越长） */}
       <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted-foreground">
-        <span>{t('accounts.movedTo')}</span>
-        <Link href="/tasks" className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-muted/70">
-          {t('nav.tasks')}
+        <span>{t("accounts.movedTo")}</span>
+        <Link
+          href="/tasks"
+          className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-muted/70"
+        >
+          {t("nav.tasks")}
           <ChevronRight className="h-3 w-3" />
         </Link>
       </div>
 
-      <AddAccountDialog open={addOpen} onOpenChange={setAddOpen}
-                        onSuccess={handleLoginSuccess} upstreamId={groupId} />
+      <AddAccountDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onSuccess={handleLoginSuccess}
+        upstreamId={groupId}
+      />
       <ReloginQueueDialog
         open={queueOpen}
         onOpenChange={setQueueOpen}
@@ -1990,7 +2760,9 @@ export default function AccountsPage() {
       <MoveAccountDialog
         account={moveTarget}
         open={moveTarget !== null}
-        onOpenChange={(open) => { if (!open) setMoveTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setMoveTarget(null);
+        }}
         groups={groups}
         fromGroupId={groupId}
         onMoved={reloadAll}
@@ -2011,35 +2783,45 @@ export default function AccountsPage() {
       <AccountNoteDialog
         account={noteTarget}
         open={noteTarget !== null}
-        onOpenChange={(open) => { if (!open) setNoteTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setNoteTarget(null);
+        }}
         onSaved={reloadAll}
         upstreamId={groupId}
       />
       <AccountWeightDialog
         account={weightTarget}
         open={weightTarget !== null}
-        onOpenChange={(open) => { if (!open) setWeightTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setWeightTarget(null);
+        }}
         onSaved={reloadAll}
         upstreamId={groupId}
       />
       <AccountCoolingDialog
         account={coolingTarget}
         open={coolingTarget !== null}
-        onOpenChange={(open) => { if (!open) setCoolingTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setCoolingTarget(null);
+        }}
         onSuccess={reloadAll}
         upstreamId={groupId}
       />
       <AccountModelLimitsDialog
         account={modelLimitTarget}
         open={modelLimitTarget !== null}
-        onOpenChange={(open) => { if (!open) setModelLimitTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setModelLimitTarget(null);
+        }}
       />
       <AccountTaskDialog
         account={taskTarget}
         upstreamId={groupId}
-        groupName={groups.find((g) => g.id === groupId)?.name ?? ''}
+        groupName={groups.find((g) => g.id === groupId)?.name ?? ""}
         open={taskTarget !== null}
-        onOpenChange={(open) => { if (!open) setTaskTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setTaskTarget(null);
+        }}
         onFinished={reloadAll}
       />
       {probeOpen && (
@@ -2058,7 +2840,9 @@ export default function AccountsPage() {
         account={taskListTarget}
         upstreamId={groupId}
         open={taskListTarget !== null}
-        onOpenChange={(open) => { if (!open) setTaskListTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setTaskListTarget(null);
+        }}
         onFinished={reloadAll}
       />
     </div>
@@ -2080,7 +2864,7 @@ function AccountsSkeleton() {
   return (
     <section className="overflow-hidden rounded-[20px] bg-muted">
       <div className="divide-y divide-border/40">
-        {Array.from({length: 4}, (_, i) => (
+        {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="flex items-center gap-3 px-3.5 py-3 md:px-4">
             <SkeletonBar className="h-8 w-8 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
