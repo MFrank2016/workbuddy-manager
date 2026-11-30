@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from 'next/link';
+
 import {
   Settings as SettingsIcon,
+  CalendarClock,
   RefreshCw,
   Plus,
   Trash2,
@@ -82,6 +85,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import {DatabaseMaintenancePanel} from '@/components/common/settings/DatabaseMaintenancePanel';
+
 import {
   Select,
   SelectContent,
@@ -701,14 +706,13 @@ const PROMPT_FIELDS: Field[] = [
     def: "passthrough",
   },
   {
-    key: "file",
-    kind: "text",
-    label: "自定义提示词文件",
-    desc: "在 custom 与 append 模式下生效。留空使用内置默认提示词",
-    caution:
-      "路径必须存在于上游容器内且可读；写错会导致上游启动失败、反代不可用。不确定就留空。",
-    placeholder: "留空 = 使用内置默认",
-    def: "",
+    key: 'file',
+    kind: 'text',
+    label: '自定义提示词文件',
+    desc: '在 custom 与 append 模式下生效，必须填写上游容器内可读的提示词文件路径',
+    caution: '路径必须存在于上游容器内且可读；留空会使用极短的中性兜底提示词。写错会导致上游启动失败、反代不可用。',
+    placeholder: '/app/data/prompt-custom.txt',
+    def: '',
   },
 ];
 
@@ -1170,10 +1174,21 @@ function pickValues(
         // 上游为 []int；表单里用 "9, 21" 这样的字符串承载，保存时再解析回数组
         out[f.key] = Array.isArray(raw) ? hoursToText(raw) : hoursToText(f.def);
         break;
-      case "duration":
-        out[f.key] = durationOk(f, raw) ? String(raw).trim() : f.def;
+      case 'duration': {
+        // **必须先归一成字符串再判合法，且「键不存在」要直接回退默认值**。
+        //
+        // 原写法 `durationOk(f, raw) ? String(raw).trim() : f.def` 有个错位：
+        // `durationOk` 内部是 `String(raw ?? '')`，所以 `raw === undefined`
+        // （config.json 里没有这个键）会被当成**空串**判成合法（`allowEmpty`
+        // 的 credit_exhausted 就是这样），紧接着 `String(raw).trim()` 却把
+        // 字符串 "undefined" 塞进表单 —— 设置页那一栏显示 undefined + 红框。
+        // 归一化后校验与取值看的是同一个值；键不存在则明确走默认值。
+        const present = raw !== undefined && raw !== null;
+        const text = present ? String(raw).trim() : '';
+        out[f.key] = present && durationOk(f, text) ? text : f.def;
         break;
-      case "select":
+      }
+      case 'select':
         // 只接受枚举内的取值；配置里是别的值（上游改过枚举）时回退默认
         out[f.key] =
           typeof raw === "string" && f.options.some((o) => o.value === raw)
@@ -2090,6 +2105,25 @@ export default function SettingsLayout({
             </div>
           </div>
 
+          {/* 定时任务与错峰设置已整合至「账号 → 任务」：避免两处配置割裂 */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-muted px-3.5 py-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-center gap-1.5 text-sm font-medium">
+                <CalendarClock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span>{t('tasks.upstreamMovedTitle')}</span>
+              </div>
+              <div className="text-[11px] leading-4 text-muted-foreground">
+                {t('tasks.upstreamMovedDesc')}
+              </div>
+            </div>
+            <Button asChild size="sm" variant="outline" className="shrink-0 rounded-full">
+              <Link href="/tasks">
+                <CalendarClock className="h-3.5 w-3.5" />
+                {t('tasks.upstreamMovedAction')}
+              </Link>
+            </Button>
+          </div>
+
           {/* 可视化设置卡片 */}
           {GROUPS.map((g) => {
             const dirty = isDirty(g.id);
@@ -2991,6 +3025,9 @@ export default function SettingsLayout({
         {/* ═══ 数据备份 ═══ */}
         <TabsContent value="backup" className="mt-4 space-y-4">
           <PgSyncPanel />
+          {/* 数据库维护（issue #492）：与备份同属「这台机器上的数据安全」，
+              放在同一个 Tab 里；组件自己按 admin 角色决定是否渲染。 */}
+          <DatabaseMaintenancePanel />
         </TabsContent>
 
         {/* ═══ 更新日志 ═══ */}

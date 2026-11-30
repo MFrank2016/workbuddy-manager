@@ -58,7 +58,9 @@ services:
         # 与下面 environment 里的 WB_BASE_PATH 取值必须一致。
         #   docker compose build --build-arg BASE_PATH=/workbuddy-manager
         BASE_PATH: ""
-    image: workbuddy-manager:latest
+    # 镜像名。默认与下面 build 的产物同名；要直接用预构建镜像，
+    # 在 .env 设 WB_MANAGER_IMAGE=<完整引用> 后 `docker compose up -d --no-build`。
+    image: ${WB_MANAGER_IMAGE:-workbuddy-manager:latest}
     container_name: workbuddy-manager
     # 这个 restart 策略是容器版「一键更新」能生效的前提：
     # 更新完成后容器内的进程会退出，靠它用新代码重新拉起。
@@ -69,7 +71,7 @@ services:
       TZ: Asia/Shanghai
       # 首启管理员密码：写在与本文件同目录的 .env（已被 .gitignore 忽略，密码不进仓库）；
       # 留空或不设时由程序随机生成并打印到容器日志。
-      WB_ADMIN_PASSWORD: "${WB_ADMIN_PASSWORD:-}"
+      WB_ADMIN_PASSWORD: ${WB_ADMIN_PASSWORD:-}
       # 上游地址：本品与上游网关同在 caddy_caddy_net，直接用容器名访问
       #   （上游端口已收紧为仅宿主机回环 127.0.0.1:7863，host.docker.internal 不再可达）
       WB2API_BASE: http://workbuddy2api:7863
@@ -79,6 +81,19 @@ services:
       # WB_BASE_PATH: /workbuddy-manager
       # 反向代理在后面时，真实 IP 取自它覆盖写入的 X-Real-IP
       WB_TRUST_PROXY: "1"
+      # 流式响应的「内容空闲」上限（秒，0 = 关闭，留空 = 默认 120）。
+      # 上游开着保活时，逐字节读超时会被保活帧不断重置，正文不产出的请求能挂到
+      # 十几分钟；这里按「距上一个数据帧」计时（工具调用增量也算活跃，纯保活不算），
+      # 超时主动断开（issue #485）。
+      WB_STREAM_IDLE_TIMEOUT: ${WB_STREAM_IDLE_TIMEOUT:-}
+      # 数据库维护与保留期（issue #492，可选；留空 = 默认 90 天 / 6 小时 / 256 MiB，
+      # 0 = 永久保留）。只列这几项：不写进 environment 的变量在 .env 里设了也不会生效。
+      WB_RETENTION_DAYS: ${WB_RETENTION_DAYS:-}
+      WB_REQUEST_LOG_RETENTION_DAYS: ${WB_REQUEST_LOG_RETENTION_DAYS:-}
+      WB_CHECKIN_LOG_RETENTION_DAYS: ${WB_CHECKIN_LOG_RETENTION_DAYS:-}
+      WB_RISK_EVENT_RETENTION_DAYS: ${WB_RISK_EVENT_RETENTION_DAYS:-}
+      WB_DB_MAINTENANCE_INTERVAL_HOURS: ${WB_DB_MAINTENANCE_INTERVAL_HOURS:-}
+      WB_JOURNAL_SIZE_LIMIT: ${WB_JOURNAL_SIZE_LIMIT:-}
       # 生产环境不暴露 /docs 与 /openapi.json
       WB_ENABLE_DOCS: "0"
       # 出口代理（可选）：写在与本文件同目录的 .env 里即可，compose 用 ${} 取过来。
@@ -91,6 +106,15 @@ services:
       WB_GITHUB_MIRROR: ${WB_GITHUB_MIRROR:-}
       # 新账号默认绑定的命名线路（名字要在上游 config.json 的 proxies 里）
       WB_DEFAULT_ACCOUNT_PROXY: ${WB_DEFAULT_ACCOUNT_PROXY:-}
+      # 容器日志：默认不打印逐请求 access log（避免健康检查/轮询刷屏）；
+      # 启动失败时只打精简说明 + 项目栈帧。临时抓请求时设 WB_ACCESS_LOG=1。
+      WB_ACCESS_LOG: ${WB_ACCESS_LOG:-0}
+      WB_STARTUP_FAILURE_STACK: ${WB_STARTUP_FAILURE_STACK:-1}
+      # 容器内进程的 uid/gid（入口脚本据此对齐挂载目录属主）。留空 = 自动
+      # 取挂载目录的属主，通常不用填；想固定下来就填 `stat -c '%u' ./data`
+      # 与 `stat -c '%g' ./data` 的两个数字（群晖上常见 1026 / 100）。
+      PUID: ${PUID:-}
+      PGID: ${PGID:-}
     ports:
       # **只监听本机**：管理端必须藏在反向代理之后，公网统一走宿主机 Caddy
       # （workbuddy-manager.061995.xyz，DNS-01 自动签证书）。
@@ -109,7 +133,9 @@ services:
       # chown 不起作用。docker 首次自动创建 ./data 时归 root，而容器以 uid 10001
       # 运行 —— 结果是启动时报 `sqlite3.OperationalError: unable to open database
       # file`（那个报错既不说路径也不说原因，很容易误以为是路径配错了）。
-      # 宿主机在 compose 所在目录执行一次即可：
+      # 正常情况下不用管：入口脚本会按 PUID/PGID（不填则取挂载目录属主）
+      # 自动对齐 —— 容器以 root 起、改完属主再 su-exec 降权到非 root 运行。
+      # 若入口被 WB_FIX_OWNERSHIP=0 关掉，宿主机在 compose 所在目录执行一次：
       #   chown -R 10001:10001 ./data
       # 若目录在网络文件系统（NFS/SMB）上、改不了属主，改用命名卷：
       #   volumes:

@@ -159,6 +159,11 @@ export function logDetailRows(log: LogDetailSource, deps: LogDetailDeps): LogDet
       value: log.status === null || log.status === undefined ? '—' : String(log.status),
     },
     {
+      id: 'firstFrame',
+      label: t('logs.rowFirstFrame'),
+      value: log.first_frame_ms == null ? t('logs.notCollected') : latencyText(log.first_frame_ms),
+    },
+    {
       id: 'firstToken',
       label: t('logs.rowFirstToken'),
       value:

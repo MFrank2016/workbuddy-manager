@@ -15,7 +15,7 @@ from starlette.middleware.gzip import GZipMiddleware
 import json
 import logging
 
-from . import config, db, inflight, redpacket, security
+from . import config, db, inflight, logsetup, redpacket, security
 from .iputil import client_ip
 from .stdio_utf8 import force_utf8_stdio
 from .routers import (
@@ -27,6 +27,7 @@ from .routers import (
     gateway,
     keys,
     logs,
+    maintenance,
     models,
     panel,
     playground,
@@ -50,11 +51,13 @@ from .services import (
     autoupdate,
     cooling,
     dailyplan,
+    dbmaintenance,
     gatewaycors,
     modelrecovery,
     modelroutes,
     pgsync,
     renew,
+    speedhealth,
     tasklog,
     taskrun,
     watchdog as watchdog_service,
@@ -70,6 +73,25 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # uvicorn 的 logging 配置在 lifespan 之前已完成，此时改才不会被 dictConfig
+    # 重置（见 logsetup.configure_access_log 的说明）。
+    logsetup.configure_access_log()
+    try:
+        _start_services()
+    except Exception as exc:
+        # 主动接管启动异常：先把根因与修法打清楚，再让 Starlette 干净退出。
+        # 不接管的话它会把几十层 merged_lifespan / __aenter__ 框架栈刷满屏，
+        # 真正有用的信息反而被淹没（一次权限故障实测 350 行里 96 行是框架栈）。
+        # 打印精简说明后直接退出：`raise SystemExit` 仍会让 Starlette 打一遍
+        # 完整 traceback（实测 150 行框架栈），见 exit_on_startup_failure 的说明。
+        logsetup.exit_on_startup_failure(exc)
+    try:
+        yield
+    finally:
+        await _stop_services()
+
+
+def _start_services() -> None:
     config.ensure_dirs()
     db.connect()
     security.load_users()  # 首次启动会自动生成管理员并打印一次密码
@@ -98,6 +120,10 @@ async def lifespan(app: FastAPI):
     tasklog.start_collector()
     accountrisk.initialize()
     accountrisk.start()
+    # 数据库周期维护（issue #492）：启动跑一次、之后每 6 小时跑一次。放在
+    # accountrisk.initialize() 之后，确保 account_risk_events 已建表、首轮就能
+    # 清理到它；清理与抓包开关无关，WAL 也会在清理后 TRUNCATE。
+    dbmaintenance.start_scheduler()
     # 定时领奖（成长任务里幂等的那一半）：只把已完成任务的奖励领回来，不伪造
     # 任何活跃上报，因此可以安全地到点自动跑。点亮那半只允许手动（见 taskrun）
     taskrun.start_scheduler()
@@ -108,6 +134,7 @@ async def lifespan(app: FastAPI):
     # 定时冷却变成永久停用（见 services/cooling.py）。
     cooling.start_scheduler()
     modelrecovery.start_scheduler()
+    speedhealth.start_scheduler()
     # 每日任务计划（签到 / 领奖 / 做任务）：管理端自己的调度器，把「一键」动作
     # 做成每天到点自动跑。默认全部关闭，由用户在账号页显式开启（full 有风控风险）。
     dailyplan.start_scheduler()
@@ -123,23 +150,25 @@ async def lifespan(app: FastAPI):
     # 自动更新：按「设置 → 更新」里的开关与时间窗定时检测并执行一键更新。
     # 默认关闭；真正的更新仍走 updater.start_update（与按钮同一条路）。
     autoupdate.start_scheduler()
-    try:
-        yield
-    finally:
-        tasklog.stop_collector()
-        accountrisk.stop()
-        taskrun.stop_scheduler()
-        renew.stop_scheduler()
-        cooling.stop_scheduler()
-        modelrecovery.stop_scheduler()
-        dailyplan.stop_scheduler()
-        accountlog.stop_collector()
-        pgsync.stop_scheduler()
-        watchdog_service.stop_scheduler()
-        autoupdate.stop_scheduler()
-        # 出站客户端是共享的（issue #144：Windows 上每次新建要 ~1 秒），
-        # 退出时统一关掉，别把连接池与 SSL 上下文丢在原地。
-        await config.close_clients()
+
+
+async def _stop_services() -> None:
+    dbmaintenance.stop_scheduler()
+    tasklog.stop_collector()
+    accountrisk.stop()
+    taskrun.stop_scheduler()
+    renew.stop_scheduler()
+    cooling.stop_scheduler()
+    modelrecovery.stop_scheduler()
+    speedhealth.stop_scheduler()
+    dailyplan.stop_scheduler()
+    accountlog.stop_collector()
+    pgsync.stop_scheduler()
+    watchdog_service.stop_scheduler()
+    autoupdate.stop_scheduler()
+    # 出站客户端是共享的（issue #144：Windows 上每次新建要 ~1 秒），
+    # 退出时统一关掉，别把连接池与 SSL 上下文丢在原地。
+    await config.close_clients()
 
 
 def _warn_weak_upstream_key() -> None:
@@ -189,7 +218,7 @@ def _warn_if_exposed() -> None:
 
 app = FastAPI(
     title='WorkBuddy Manager',
-    version='2.11.21-manager.1',
+    version='2.12.1',
     lifespan=lifespan,
     # 生产环境默认关闭交互式文档与 OpenAPI 描述：
     # 它们会把管理接口全貌（路径、参数、结构）暴露给任何未认证访问者，
@@ -637,6 +666,8 @@ app.include_router(settings.router)
 app.include_router(proxies.router)
 # PostgreSQL 异地备份：把本地数据镜像出去、需要时拉回来（见 services/pgsync）
 app.include_router(pgsync_router.router)
+# 数据库维护（issue #492 第二步）
+app.include_router(maintenance.router)
 # 多上游（账号池分组）：密钥绑定上游 = 请求走那个池，见 upstreamsvc
 app.include_router(upstreams.router)
 # 上游页面改版监控（见 services/watchdog）：默认关闭，配置存 settings 表
