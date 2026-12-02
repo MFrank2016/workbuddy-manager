@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .. import config, db, iputil, keysvc, upstreamsvc
-from ..services import billing, modelcatalog, modellisting, modelmap, modelroutes, proxyroutes, tap as tap_svc
+from ..services import billing, modelcatalog, modellisting, modelmap, modelroutes, proxyroutes, tap as tap_svc, upstreamtimeout
 from ..config import _env_int
 from ..routers.security import get_config as get_security_config
 
@@ -1548,7 +1548,7 @@ async def _chat(request: Request, upstream_path: str):
 
     if not stream:
         try:
-            async with config.http_client(config.UPSTREAM_TIMEOUT, connect=5) as client:
+            async with config.http_client(upstreamtimeout.read_timeout_seconds(), connect=5) as client:
                 resp = await client.post(url, json=body, headers=up_headers)
             latency = int((time.time() - started) * 1000)
             usage = {}
@@ -1603,7 +1603,7 @@ async def _chat(request: Request, upstream_path: str):
             return _oai_error(f'上游不可用: {exc}' + _upstream_hint(upstream), 502, 'api_error', 'upstream_unavailable')
 
     # 流式转发
-    client = config.http_client(config.UPSTREAM_TIMEOUT, connect=5)
+    client = config.http_client(upstreamtimeout.read_timeout_seconds(), connect=5)
     try:
         req = client.build_request('POST', url, json=body, headers=up_headers)
         resp = await client.send(req, stream=True)
@@ -1906,7 +1906,7 @@ async def tools_search(request: Request):
 
     started = time.time()
     try:
-        async with config.http_client(config.UPSTREAM_TIMEOUT, connect=5) as client:
+        async with config.http_client(upstreamtimeout.read_timeout_seconds(), connect=5) as client:
             resp = await client.post(url, json=body, headers=up_headers)
         latency = int((time.time() - started) * 1000)
         try:

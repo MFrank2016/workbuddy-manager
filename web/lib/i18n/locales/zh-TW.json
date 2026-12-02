@@ -710,7 +710,6 @@
     "poolTaskDone": "已完成：{task}",
     "badgeNeedsRelogin": "● 需重登",
     "badgeNeedsReloginTitle": "登入狀態已被上游作廢（積分查詢連續回傳 401）。請點「重登」重新掃碼；重新登入成功後標記會自動清除。"
-
   },
   "whatsNew": {
     "title": "本次更新：v{version}",
@@ -982,7 +981,12 @@
     "toolRepairFixed": "已修復",
     "toolRepairFailed": "修復失敗",
     "toolRepairRecalled": "已重呼叫模型",
-    "notCollectedShort": "未擷取"
+    "notCollectedShort": "未擷取",
+    "filterAccount": "帳號",
+    "allAccounts": "全部帳號",
+    "accountNone": "未擷取",
+    "accountNameWithUid": "{name} · {uid8}",
+    "accountCollisionLabel": "{names} · {uid8}（{count} 個帳號共用，無法分開篩選）"
   },
   "security": {
     "title": "安全與 IP 管控",
@@ -1381,7 +1385,6 @@
     "removeHour": "移除時刻",
     "reportCountOutOfRange": "後端允許 {min}-{max} 條，目前值超出範圍，請重新選擇",
     "schedulerKeepNote": "「只保留上游」會重新開啟上游的簽到與活躍上報；「只保留面板」會關閉它們。"
-
   },
   "addAccount": {
     "title": "新增騰訊帳號 · {realm}",
@@ -2375,8 +2378,11 @@
     "网关对 reasoning_effort 的取舍策略。默认关闭（不碰档位）；开启后按「客户端优先 / 网关优先 + 覆盖范围」决定实际出站档位": "閘道對 reasoning_effort 的取捨策略。預設關閉（不碰檔位）；開啟後按「客戶端優先 / 閘道優先 + 覆蓋範圍」決定實際出站檔位",
     "在 custom 与 append 模式下生效，必须填写上游容器内可读的提示词文件路径": "在 custom 與 append 模式下生效，必須填寫上游容器內可讀的提示詞檔案路徑",
     "路径必须存在于上游容器内且可读；留空会使用极短的中性兜底提示词。写错会导致上游启动失败、反代不可用。": "路徑必須存在於上游容器內且可讀；留空會使用極短的中性備援提示詞。寫錯會導致上游啟動失敗、反向代理不可用。",
-    "/app/data/prompt-custom.txt": "/app/data/prompt-custom.txt"
-
+    "/app/data/prompt-custom.txt": "/app/data/prompt-custom.txt",
+    "出站标识与超时": "出站標識與逾時",
+    "网关向腾讯发起请求时的客户端标识与首帧等待上限": "閘道向騰訊發起請求時的用戶端識別碼與首幀等待上限",
+    "首帧等待上限": "首幀等待上限",
+    "长上下文请求从发出到上游开始返回的最长等待。超过仍未开始返回会报 502；超长上下文的首帧经常超过 2 分钟时可调高。保存后会尝试自动重载上游，网关按该值加 30 秒等待，超时时优先把上游自己的错误返回给客户端": "長上下文請求從送出到上游開始回應的最長等待。超過仍未開始回應會回報 502；超長上下文的首幀經常超過 2 分鐘時可調高。儲存後會嘗試自動重新載入上游，閘道會按此值加 30 秒等待，逾時時優先回傳上游自己的錯誤給用戶端。"
   },
   "redPacket": {
     "title": "紅包",

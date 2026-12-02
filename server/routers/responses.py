@@ -46,7 +46,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .. import config, db, keysvc, toolrepair, upstreamsvc
-from ..services import tap as tap_svc
+from ..services import tap as tap_svc, upstreamtimeout
 from . import gateway
 
 logger = logging.getLogger('workbuddy.responses')
@@ -2008,7 +2008,7 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
         # 取数回调：打一次上游并解析。**不在这里写日志**——修复 / recall 之后
         # 才知道该记什么状态，所以两行日志都在拿到结果后由调用方写。
         async def fetch(req_payload: dict) -> tuple[object, object, dict, int]:
-            async with config.http_client(config.UPSTREAM_TIMEOUT, connect=5) as client:
+            async with config.http_client(upstreamtimeout.read_timeout_seconds(), connect=5) as client:
                 got_resp = await client.post(url, json=req_payload, headers=up_headers)
             used = int((time.time() - started) * 1000)
             got_usage: dict = {}
@@ -2114,7 +2114,7 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
             return _failed(f'上游不可用：{exc}', 502)
 
     # ── 流式 ──
-    client = config.http_client(config.UPSTREAM_TIMEOUT, connect=5)
+    client = config.http_client(upstreamtimeout.read_timeout_seconds(), connect=5)
     try:
         req = client.build_request('POST', url, json=payload,
                                    headers=up_headers)

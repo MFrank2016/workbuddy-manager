@@ -737,7 +737,6 @@
     "poolTaskDone": "Done: {task}",
     "badgeNeedsRelogin": "● Re-login",
     "badgeNeedsReloginTitle": "This account's session was invalidated upstream (billing kept returning 401). Use Re-login to scan again; the flag clears automatically after a successful login."
-
   },
   "whatsNew": {
     "title": "What's new in v{version}",
@@ -1009,7 +1008,12 @@
     "toolRepairFixed": "Repaired",
     "toolRepairFailed": "Repair failed",
     "toolRepairRecalled": "Model re-called",
-    "notCollectedShort": "not captured"
+    "notCollectedShort": "not captured",
+    "filterAccount": "Account",
+    "allAccounts": "All accounts",
+    "accountNone": "Not captured",
+    "accountNameWithUid": "{name} · {uid8}",
+    "accountCollisionLabel": "{names} · {uid8} ({count} accounts share this ID; they cannot be filtered separately)"
   },
   "security": {
     "title": "Security & IP control",
@@ -1408,7 +1412,6 @@
     "removeHour": "Remove hour",
     "reportCountOutOfRange": "The backend accepts {min}-{max} reports; the current value is out of range — pick a valid one",
     "schedulerKeepNote": "Keep upstream re-enables upstream check-in and activity reporting; keep panel turns them off."
-
   },
   "addAccount": {
     "title": "Add Tencent account · {realm}",
@@ -2402,8 +2405,11 @@
     "网关对 reasoning_effort 的取舍策略。默认关闭（不碰档位）；开启后按「客户端优先 / 网关优先 + 覆盖范围」决定实际出站档位": "How the gateway handles reasoning_effort. Off by default (effort untouched); when on, the client-priority / gateway-priority + override-scope rules decide the outbound effort",
     "在 custom 与 append 模式下生效，必须填写上游容器内可读的提示词文件路径": "Applies in custom and append modes; a readable prompt file path inside the upstream container is required",
     "路径必须存在于上游容器内且可读；留空会使用极短的中性兜底提示词。写错会导致上游启动失败、反代不可用。": "The path must exist and be readable inside the upstream container; an empty value uses a very short neutral fallback prompt. A wrong path makes upstream fail to start and the gateway unavailable.",
-    "/app/data/prompt-custom.txt": "/app/data/prompt-custom.txt"
-
+    "/app/data/prompt-custom.txt": "/app/data/prompt-custom.txt",
+    "出站标识与超时": "Outbound identity & timeouts",
+    "网关向腾讯发起请求时的客户端标识与首帧等待上限": "Client identity used towards Tencent and how long to wait for the first frame",
+    "首帧等待上限": "First-frame wait limit",
+    "长上下文请求从发出到上游开始返回的最长等待。超过仍未开始返回会报 502；超长上下文的首帧经常超过 2 分钟时可调高。保存后会尝试自动重载上游，网关按该值加 30 秒等待，超时时优先把上游自己的错误返回给客户端": "Longest wait from sending a long-context request until upstream starts responding. If nothing arrives by then, the request fails with 502; raise it when first frames for very long contexts regularly exceed 2 minutes. Saving tries to reload upstream automatically; the gateway waits this value plus 30 seconds and prefers to return upstream's own error on timeout."
   },
   "redPacket": {
     "title": "Red packets",

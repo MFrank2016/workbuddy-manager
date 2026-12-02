@@ -756,6 +756,18 @@ const UPSTREAM_FIELDS: Field[] = [
     def: "go",
   },
   {
+    key: 'header_timeout_seconds',
+    kind: 'num',
+    label: '首帧等待上限',
+    desc: '长上下文请求从发出到上游开始返回的最长等待。超过仍未开始返回会报 502；'
+      + '超长上下文的首帧经常超过 2 分钟时可调高。保存后会尝试自动重载上游，'
+      + '网关按该值加 30 秒等待，超时时优先把上游自己的错误返回给客户端',
+    unit: '秒',
+    min: 30,
+    max: 600,
+    def: 120,
+  },
+  {
     key: "head_order",
     kind: "bool",
     label: "出站头按官方顺序发送",
@@ -1093,9 +1105,9 @@ const GROUPS: GroupDef[] = [
   {
     id: "upstream",
     section: "upstream",
-    title: "默认上游 · 出站标识与图片策略",
+    title: "默认上游 · 出站标识、超时与图片策略",
     desc:
-      "网关向腾讯发起请求时的客户端标识，以及图片数量/能力预检。" +
+      "网关向腾讯发起请求时的客户端标识、首帧等待上限，以及图片数量/能力预检。" +
       "这些字段只作用于**默认上游**；其它分组请到该实例自己的面板或配置文件里改",
     fields: UPSTREAM_FIELDS,
   },

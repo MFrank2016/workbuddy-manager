@@ -710,7 +710,6 @@
     "poolTaskDone": "已完成：{task}",
     "badgeNeedsRelogin": "● 需重登",
     "badgeNeedsReloginTitle": "登录态已被上游作废（积分查询连续返回 401）。请点「重登」重新扫码；重新登录成功后该标记会自动清除。"
-
   },
   "whatsNew": {
     "title": "本次更新：v{version}",
@@ -982,7 +981,12 @@
     "toolRepairFixed": "已修复",
     "toolRepairFailed": "修复失败",
     "toolRepairRecalled": "已重调模型",
-    "notCollectedShort": "未采集"
+    "notCollectedShort": "未采集",
+    "filterAccount": "账号",
+    "allAccounts": "全部账号",
+    "accountNone": "未采集",
+    "accountNameWithUid": "{name} · {uid8}",
+    "accountCollisionLabel": "{names} · {uid8}（{count} 个账号共用，无法分开筛选）"
   },
   "security": {
     "title": "安全与 IP 管控",
@@ -1381,7 +1385,6 @@
     "removeHour": "移除时刻",
     "reportCountOutOfRange": "后端允许 {min}-{max} 条，当前值超出范围，请重新选择",
     "schedulerKeepNote": "「只保留上游」会重新开启上游的签到与活跃上报；「只保留面板」会关闭它们。"
-
   },
   "addAccount": {
     "title": "添加腾讯账号 · {realm}",
